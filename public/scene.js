@@ -10,8 +10,8 @@ export function createTree(stage, hooks) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   const scene = new T.Scene();
-  scene.background = new T.Color('#0d211e');
-  scene.fog = new T.FogExp2('#0d211e', .028);
+  scene.background = new T.Color('#d9e7ed').convertSRGBToLinear();
+  scene.fog = new T.FogExp2(scene.background, .022);
   const camera = new T.PerspectiveCamera(41, 1, .045, 100);
   camera.position.set(1, 6.4, 21);
   const controls = new T.OrbitControls(camera, renderer.domElement);
@@ -24,7 +24,7 @@ export function createTree(stage, hooks) {
   controls.minPolarAngle = .05;
   controls.zoomSpeed = .85;
   controls.mouseButtons.RIGHT = T.MOUSE.PAN;
-  const ambient = new T.HemisphereLight('#daf7e8','#253326', .95);
+  const ambient = new T.HemisphereLight('#e2f4ff','#9eacbd', .93);
   scene.add(ambient);
   const directional = new T.DirectionalLight('#ffe6ae', 1.22);
   directional.position.set(-5, 14, 8);
@@ -127,7 +127,8 @@ export function createTree(stage, hooks) {
           end.x += Math.cos(branch.angle)*(.13+j*.009);
           end.z += Math.sin(branch.angle)*(.13+j*.009);
           end.y += .035 + .035*Math.sin(j*4+index);
-          blade(twig,end,.015+.008*Math.sin(j*2+index)**2,sprayTone);
+          const frosted = j < 4 && side === 1 && Math.sin(index * 1.8 + k*.17) > .72;
+          blade(twig,end,.015+.008*Math.sin(j*2+index)**2,frosted ? palette[6] : sprayTone);
         }
         line(positions,colors,root,tip,tone,.65);
         for (let n=0;n<8;n++) {
@@ -179,14 +180,51 @@ export function createTree(stage, hooks) {
   const snowColors = [];
   for (let i=0;i<snowPosition.count;i++) {
     const radius = Math.hypot(snowPosition.getX(i),snowPosition.getZ(i));
-    snowPosition.setY(i, -.12 + (rng()-.5) * Math.min(.21,radius*.01));
-    const edge = new T.Color('#42605e').lerp(new T.Color('#c7d5d1'), Math.exp(-radius*.13)*.76).convertSRGBToLinear();
-    edge.multiplyScalar(.89+rng()*.19);
+    const x=snowPosition.getX(i),z=snowPosition.getZ(i);
+    const drift = Math.min(1,radius*.16) * (.19*Math.sin(x*.21+z*.13)+.13*Math.cos(z*.37-x*.23));
+    snowPosition.setY(i, -.14 + drift);
+    const edge = new T.Color('#c2d8e8').lerp(new T.Color('#ffffff'), Math.exp(-radius*.034)*.76).convertSRGBToLinear();
+    edge.multiplyScalar(.97+rng()*.055);
     snowColors.push(edge.r,edge.g,edge.b);
   }
   snowPlane.setAttribute('color',new T.Float32BufferAttribute(snowColors,3));
   snowPlane.computeVertexNormals();
   scene.add(new T.Mesh(snowPlane,new T.MeshStandardMaterial({vertexColors:true,roughness:1})));
+
+  // A soft ground contact shadow and a hazy evergreen forest frame the tree.
+  const shadeCanvas=document.createElement('canvas');
+  shadeCanvas.width=shadeCanvas.height=128;
+  const shade=shadeCanvas.getContext('2d');
+  const groundShade=shade.createRadialGradient(64,64,7,64,64,64);
+  groundShade.addColorStop(0,'rgba(52,77,99,.48)');
+  groundShade.addColorStop(.48,'rgba(68,96,114,.24)');
+  groundShade.addColorStop(1,'rgba(85,112,130,0)');
+  shade.fillStyle=groundShade;
+  shade.fillRect(0,0,128,128);
+  const contact=new T.Mesh(new T.PlaneGeometry(16,13),new T.MeshBasicMaterial({
+    map:new T.CanvasTexture(shadeCanvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
+  }));
+  contact.rotation.x=-Math.PI/2;
+  contact.position.set(.24,.005,.10);
+  scene.add(contact);
+  const forest=new T.InstancedMesh(new T.ConeGeometry(.9,2.6,8),new T.MeshBasicMaterial(),192);
+  const forestRandom=randomSequence(55111);
+  for(let i=0;i<64;i++) {
+    const angle=i*2.39996;
+    const radius=43+forestRandom()*16;
+    const height=.9+forestRandom()*1.9;
+    const x=Math.sin(angle)*radius,z=Math.cos(angle)*radius;
+    const tint=new T.Color('#81a5b7').lerp(new T.Color('#b8d2db'),forestRandom()).convertSRGBToLinear();
+    for(let layer=0;layer<3;layer++) {
+      dummy.position.set(x,height*(.60+layer*.48),z);
+      dummy.scale.set(height*(.63-layer*.15),height*.62,height*(.63-layer*.15));
+      dummy.rotation.set(0,angle,0);
+      dummy.updateMatrix();
+      forest.setMatrixAt(i*3+layer,dummy.matrix);
+      forest.setColorAt(i*3+layer,tint);
+    }
+  }
+  scene.add(forest);
 
   for (let i=0;i<13;i++) {
     const packageBox = new T.Group();
@@ -282,7 +320,7 @@ export function createTree(stage, hooks) {
     scene.add(group);
     return group;
   }
-  const flakes = motes(770,'#d5f0ff',.095,42);
+  const flakes = motes(790,'#ffffff',.19,43);
   const fireflies = motes(105,'#ffc16d',.14,20);
   const fireworks = motes(240,'#ffd381',.23,2);
   fireworks.visible = false;
@@ -351,9 +389,9 @@ export function createTree(stage, hooks) {
     const mobile = stage.clientWidth < 680;
     const aspect = stage.clientWidth / Math.max(1,stage.clientHeight);
     return {
-      target:new T.Vector3(mobile ? 0 : -Math.min(2.7,aspect*1.4),mobile ? 4.55 : 5.8,0),
-      position:new T.Vector3(mobile ? 0 : -Math.min(1.0,aspect*.54),mobile ? 5.65 : 7.1,
-        mobile ? Math.max(23,12.5/aspect) : 21.4)
+      target:new T.Vector3(mobile ? 0 : -Math.min(2.7,aspect*1.4),mobile ? 4.50 : 5.8,0),
+      position:new T.Vector3(mobile ? 0 : -Math.min(1.0,aspect*.54),mobile ? 5.72 : 7.1,
+        mobile ? Math.max(23,14.25/aspect) : 21.4)
     };
   }
   function resize() {
