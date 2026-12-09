@@ -399,49 +399,88 @@ $('native-share').onclick = async () => {
     if (error.name !== 'AbortError') notice('Урилгаа хуулж хуваалцаарай.');
   }
 };
+let storyURL, storyFile;
+const storyDialog=$('story-preview');
+storyDialog.addEventListener('close',()=>{
+  if (storyURL) URL.revokeObjectURL(storyURL);
+  storyURL=storyFile=null;
+  $('story-image').removeAttribute('src');
+  $('story-download').removeAttribute('href');
+});
+$('story-share').onclick = async () => {
+  if (!storyFile) return;
+  try { await navigator.share({files:[storyFile],title:'Шивнэсэн Хүсэл — 2027'}); }
+  catch(error) { if (error.name !== 'AbortError') notice('PNG зургаа татаад Story-д оруулаарай.'); }
+};
 $('story').onclick = () => {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 1920;
-  const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(540,850,60,540,900,1000);
-  gradient.addColorStop(0,'#244f40');
-  gradient.addColorStop(1,'#071711');
-  ctx.fillStyle = gradient;
+  const wish=current;
+  const canvas=document.createElement('canvas');
+  canvas.width=1080;
+  canvas.height=1920;
+  const ctx=canvas.getContext('2d');
+  const base=ctx.createLinearGradient(0,0,1080,1920);
+  base.addColorStop(0,'#081f25');
+  base.addColorStop(.53,'#153b3d');
+  base.addColorStop(1,'#071d22');
+  ctx.fillStyle=base;
   ctx.fillRect(0,0,1080,1920);
-  ctx.strokeStyle = '#e8c581';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(54,54,972,1812);
-  for (let i=0;i<230;i++) {
-    const x = 65 + (i*151.3)%950, y = 65 + (i*237.5)%1790;
-    ctx.fillStyle = i%5 ? '#fff1d035' : '#ffcc86ae';
+
+  if (tree) {
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(x,y,1+i%3,0,Math.PI*2);
-    ctx.fill();
+    ctx.rect(74,378,932,1044);
+    ctx.clip();
+    tree.paintStory(ctx,74,378,932,1044);
+    const shade=ctx.createLinearGradient(0,378,0,1422);
+    shade.addColorStop(0,'#0c292e70');
+    shade.addColorStop(.23,'#08212300');
+    shade.addColorStop(.77,'#08212300');
+    shade.addColorStop(1,'#0b252bc9');
+    ctx.fillStyle=shade;
+    ctx.fillRect(74,378,932,1044);
+    ctx.restore();
+  } else {
+    ctx.fillStyle='#e9c889';
+    ctx.font='250px Georgia';
+    ctx.textAlign='center';
+    ctx.fillText('✦',540,950);
   }
-  ctx.fillStyle = '#ffe4a9';
-  ctx.textAlign = 'center';
-  ctx.font = '40px system-ui';
-  ctx.fillText('✧   ШИВНЭСЭН ХҮСЭЛ   ✧',540,250,900);
-  ctx.font = '192px Georgia';
-  ctx.fillText('2027',540,520,900);
-  ctx.font = '180px Georgia';
-  ctx.fillText(byId.get(current.item).motif,540,880,900);
-  ctx.font = '64px Georgia';
-  ctx.fillText('Миний 2027 оны хүсэл',540,1120,900);
-  ctx.fillText('гацуур модонд аслаа ✨',540,1210,900);
-  ctx.font = '44px system-ui';
-  ctx.fillText(current.name,540,1400,850);
-  ctx.font = '31px system-ui';
-  ctx.fillText('12.31  ·  00:00  ·  УЛААНБААТАР',540,1670,900);
-  ctx.fillText(location.host,540,1730,900);
+
+  ctx.strokeStyle='#dcbf88';
+  ctx.lineWidth=2;
+  ctx.strokeRect(48,86,984,1748);
+  ctx.strokeRect(74,378,932,1044);
+  for (const [x,y] of [[74,378],[1006,378],[74,1422],[1006,1422]]) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(Math.PI/4);
+    ctx.fillStyle='#edce92';
+    ctx.fillRect(-6,-6,12,12);
+    ctx.restore();
+  }
+
+  ctx.textAlign='center';
+  const line=(text,y,size,color='#f9f1de',family='Georgia, serif')=>{
+    ctx.fillStyle=color;
+    ctx.font=size+'px '+family;
+    ctx.fillText(text,540,y,870);
+  };
+  line('Ш И В Н Э С Э Н   Х Ү С Э Л',227,30,'#e8c585','system-ui');
+  line('2027',350,133,'#fae1ab');
+  line('Миний хүсэл гацуурт аслаа',1510,61);
+  line(wish.name,1590,38,'#e8c585','system-ui');
+  line('12.31   ·   00:00   ·   УЛААНБААТАР',1683,24,'#c8dbda','system-ui');
+  if (location.hostname && !['localhost','127.0.0.1'].includes(location.hostname)) {
+    line(location.hostname,1748,24,'#c8dbda','system-ui');
+  }
   canvas.toBlob(blob=>{
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'shivnesen-khusel-2027.png';
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),10_000);
+    if (!blob) {notice('Story зураг үүсгэж чадсангүй.'); return;}
+    if (storyURL) URL.revokeObjectURL(storyURL);
+    storyFile=new File([blob],'shivnesen-khusel-2027-story.png',{type:'image/png'});
+    storyURL=URL.createObjectURL(storyFile);
+    $('story-image').src=storyURL;
+    $('story-download').href=storyURL;
+    $('story-share').hidden=!navigator.canShare?.({files:[storyFile]});
+    modal('story-preview');
   },'image/png');
 };

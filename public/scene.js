@@ -757,5 +757,27 @@ export function createTree(stage, hooks) {
   });
   resize();
   requestAnimationFrame(draw);
-  return {updateWishes, reset, focus, begin, finish, launch, celebrate, setAnchor};
+  function paintStory(ctx,x,y,w,h) {
+    const portrait=new T.PerspectiveCamera(38,w/h,.05,100);
+    portrait.position.set(2.4,6.15,20.8);
+    portrait.lookAt(0,5.35,0);
+    const hidden=[guide,decoration,emblemSprite,heroRing,cap,loop,lineCord,shootingStar];
+    const visible=hidden.map(object=>object.visible);
+    const fine=fineFoliage.visible;
+    hidden.forEach(object=>{object.visible=false;});
+    fineFoliage.visible=true;
+    try {
+      renderer.setPixelRatio(1);
+      renderer.setSize(w,h,false);
+      renderer.render(scene,portrait);
+      ctx.drawImage(renderer.domElement,x,y,w,h);
+    } finally {
+      hidden.forEach((object,i)=>{object.visible=visible[i];});
+      fineFoliage.visible=fine;
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(width,height,false);
+      renderer.render(scene,camera);
+    }
+  }
+  return {updateWishes, reset, focus, begin, finish, launch, celebrate, setAnchor, paintStory};
 }

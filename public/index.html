@@ -59,7 +59,14 @@
   <h2>Нэрээр хайх</h2><input id="name-query" type="search" placeholder="Нэр бичээрэй" aria-label="Нэр"><div id="results"></div>
 </dialog>
 <dialog id="detail"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
-  <div id="detail-body"></div><div class="actions"><button id="near">Найзын хажууд өлгөх ✨</button><button id="share">Урилга хуулах</button><button id="native-share" hidden>Хуваалцах</button><button id="story">Story зураг хадгалах</button></div>
+  <div id="detail-body"></div><div class="actions"><button id="near">Найзын хажууд өлгөх ✨</button><button id="share">Урилга хуулах</button><button id="native-share" hidden>Хуваалцах</button><button id="story">Story хийх</button></div>
+</dialog>
+<dialog id="story-preview">
+  <form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <h2>Story зураг</h2>
+  <img id="story-image" alt="Шивнэсэн Хүсэл, цастай 3D гацууртай Story зураг">
+  <div class="actions"><a id="story-download" class="download" download="shivnesen-khusel-2027-story.png">PNG татах</a><button id="story-share" hidden>Зураг хуваалцах</button></div>
+  <p class="caption">Instagram эсвэл Facebook-ийн Story хэсэгт зургаа сонгоод оруулаарай.</p>
 </dialog>
 <dialog id="payment"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
   <h2>QPay цэнэглэх</h2><p>Энэ нь туршилтын хэтэвч. Туршилтын эрхээр тоглоом сонгож болно.</p><button id="demo-credit" class="gold">5,000₮ туршилтаар нэмэх</button>
