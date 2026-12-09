@@ -1,7 +1,7 @@
 import {assetFor,createModelLibrary} from './imported-models.js';
 import {makeModels, modelFamily} from './ornament-models.js';
 import {byId, emblem} from './catalogGenerator1000.js';
-import {branches, randomSequence, pointAt, clearance, distanceSquared, radiusAt} from './tree-model.js';
+import {branches, randomSequence, pointAt, clearance, distanceSquared} from './tree-model.js';
 
 export function createTree(stage, hooks) {
   const T = window.THREE;
@@ -11,7 +11,7 @@ export function createTree(stage, hooks) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   const scene = new T.Scene();
-  scene.background = new T.Color('#d9e7ed').convertSRGBToLinear();
+  scene.background = new T.Color('#adc9dc').convertSRGBToLinear();
   scene.fog = new T.FogExp2(scene.background, .022);
   const camera = new T.PerspectiveCamera(41, 1, .045, 100);
   camera.position.set(1, 6.4, 21);
@@ -25,9 +25,9 @@ export function createTree(stage, hooks) {
   controls.minPolarAngle = .05;
   controls.zoomSpeed = .85;
   controls.mouseButtons.RIGHT = T.MOUSE.PAN;
-  const ambient = new T.HemisphereLight('#e2f4ff','#9eacbd', .93);
+  const ambient = new T.HemisphereLight('#e2f4ff','#81939d', .82);
   scene.add(ambient);
-  const directional = new T.DirectionalLight('#ffe6ae', 1.22);
+  const directional = new T.DirectionalLight('#ffe9c9', 1.5);
   directional.position.set(-5, 14, 8);
   scene.add(directional);
   const rim = new T.DirectionalLight('#a9e8ff', .69);
@@ -57,7 +57,7 @@ export function createTree(stage, hooks) {
   const library=createModelLibrary(T,reflections.texture);
   const distantAssets=new Map();
   const closeAssets=new Map();
-  let importedFir=false;
+  let texturedFir=false;
   function assetError(error) {
     console.warn('A 3D asset could not be loaded; using fallback geometry.',error);
   }
@@ -177,6 +177,43 @@ export function createTree(stage, hooks) {
   const needleCanopy=new T.Mesh(geometry(sprays,sprayColors),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
   const coarseFoliage=new T.LineSegments(geometry(positions,colors),foliage);
   scene.add(woody,targets,coneMesh,coneScales,needleCanopy,coarseFoliage);
+  // The alpha-cut needle sprigs use Poly Haven's photographic twig atlas.
+  // Two intersecting surfaces keep each sprig dimensional from different angles.
+  const sprigGeometry=new T.PlaneGeometry(1,1,2,1);
+  sprigGeometry.translate(.5,0,0);
+  const sprigMaterial=new T.MeshStandardMaterial({
+    alphaTest:.43,side:T.DoubleSide,roughness:.94,color:'#ffffff',emissive:'#9eb29b',emissiveIntensity:.24
+  });
+  const sprigs=new T.InstancedMesh(sprigGeometry,sprigMaterial,branches.length*24);
+  sprigs.visible=false;
+  let sprigIndex=0;
+  for(const [index,branch] of branches.entries()) {
+    for(let i=0;i<12;i++) {
+      const t=.18+i*.069+.022*Math.sin(index*5.41+i*11.7);
+      const root=new T.Vector3(...pointAt(branch,t));
+      const flip=(i%2)*2-1;
+      const breadth=(.22+branch.radius*.13)*Math.sin(.45+t*2.1);
+      const direction=branch.angle+flip*(.49+.37*Math.sin(index*.93+i))*(1-.58*t);
+      const length=(.31+branch.radius*.115)*(1-.23*t);
+      const yTilt=.08+.25*Math.sin(index*2.41+i*1.36);
+      for(let side=0;side<2;side++) {
+        dummy.position.copy(root);
+        dummy.position.y+=.045+.06*Math.sin(index*1.78+i*2.73);
+        dummy.rotation.set(0,-direction,0,'YZX');
+        dummy.rotation.z=yTilt;
+        dummy.rotation.x=side ? 1.34 : .17;
+        dummy.scale.set(length,breadth*(side?.77:1),1);
+        dummy.updateMatrix();
+        sprigs.setMatrixAt(sprigIndex,dummy.matrix);
+        const frost=Math.sin(index*4.79+i*1.18)>.74;
+        const tint=new T.Color(frost?'#d8e4da':'#8db58a').convertSRGBToLinear();
+        if(frost) tint.lerp(new T.Color(1,1,1),.34);
+        sprigs.setColorAt(sprigIndex++,tint);
+      }
+    }
+  }
+  sprigs.count=sprigIndex;
+  scene.add(sprigs);
   const fineFoliage = new T.LineSegments(geometry(extra,extraColors),foliage);
   scene.add(fineFoliage);
   const trunk = new T.Mesh(new T.CylinderGeometry(.027,.31,10.8,11),new T.MeshStandardMaterial({color:'#593d2b', roughness:.94}));
@@ -396,7 +433,7 @@ export function createTree(stage, hooks) {
   const pointer = new T.Vector2();
   const offset = new T.Vector3(), target = new T.Vector3(), center = new T.Vector3();
   const spritePosition = new T.Vector3();
-  const sizeOf = wish => byId.get(wish.item).vip ? .11 : .071 + (wish.id.length % 4) * .004;
+  const sizeOf = wish => byId.get(wish.item).vip ? .134 : .084 + (wish.id.length % 4) * .004;
   function home() {
     const mobile = stage.clientWidth < 680;
     const aspect = stage.clientWidth / Math.max(1,stage.clientHeight);
@@ -461,7 +498,7 @@ export function createTree(stage, hooks) {
         dummy.updateMatrix();
         batch.setMatrixAt(i,dummy.matrix);
         const tint=new T.Color(byId.get(wish.item).color).convertSRGBToLinear();
-        if(distantAssets.has(family)) tint.lerp(new T.Color(1,1,1),.81);
+        if(distantAssets.has(family)) tint.lerp(new T.Color(1,1,1),.92);
         batch.setColorAt(i,tint);
         batchSlots.set(wish.id,{batch,index:i});
       });
@@ -705,9 +742,9 @@ export function createTree(stage, hooks) {
     controls.update();
     if (camera.position.y < .25) camera.position.y = .25;
     const closeToTree=camera.position.distanceTo(controls.target)<13;
-    fineFoliage.visible = closeToTree || (!importedFir && slow < 32);
+    fineFoliage.visible = !texturedFir && (closeToTree || slow < 32);
     coneScales.visible = closeToTree;
-    needleCanopy.visible = closeToTree || slow < 52;
+    needleCanopy.visible = !texturedFir && (closeToTree || slow < 52);
     flakes.position.y = -(time*.53)%3;
     flakes.rotation.y = time*.032;
     fireflies.rotation.y = -time*.055;
@@ -740,12 +777,28 @@ export function createTree(stage, hooks) {
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();hooks.notice('3D дүрслэл түр тасалдлаа.');});
-  library.fir(radiusAt).then(tree=>{
-    scene.add(tree);
-    importedFir=true;
-    trunk.visible=woody.visible=false;
-    stage.dataset.treeModel='imported';
-  }).catch(assetError);
+  const textures=new T.TextureLoader();
+  textures.load('/models/pine-needles.png',texture=>{
+    texture.encoding=T.sRGBEncoding;
+    texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    sprigMaterial.map=texture;
+    sprigMaterial.emissiveMap=texture;
+    sprigMaterial.needsUpdate=true;
+    sprigs.visible=true;
+    texturedFir=true;
+    coarseFoliage.visible=false;
+    stage.dataset.treeModel='textured';
+  },undefined,assetError);
+  textures.load('/models/pine-bark.jpg',texture=>{
+    texture.encoding=T.sRGBEncoding;
+    texture.wrapS=texture.wrapT=T.RepeatWrapping;
+    texture.repeat.set(1,3);
+    for (const mesh of [woody,trunk]) {
+      mesh.material.map=texture;
+      mesh.material.color.set('#a48c73').convertSRGBToLinear();
+      mesh.material.needsUpdate=true;
+    }
+  },undefined,assetError);
   Promise.allSettled(library.ornamentAssets.map(async name=>{
     const model=await library.ornament(name,true);
     model.material.onBeforeCompile=ornamentMaterial.onBeforeCompile;
@@ -757,7 +810,7 @@ export function createTree(stage, hooks) {
   });
   resize();
   requestAnimationFrame(draw);
-  function paintStory(ctx,x,y,w,h) {
+  function paintStory(ctx,x,y,w,h,wish) {
     const portrait=new T.PerspectiveCamera(38,w/h,.05,100);
     portrait.position.set(2.4,6.15,20.8);
     portrait.lookAt(0,5.35,0);
@@ -765,12 +818,41 @@ export function createTree(stage, hooks) {
     const visible=hidden.map(object=>object.visible);
     const fine=fineFoliage.visible;
     hidden.forEach(object=>{object.visible=false;});
-    fineFoliage.visible=true;
+    fineFoliage.visible=!texturedFir;
     try {
       renderer.setPixelRatio(1);
       renderer.setSize(w,h,false);
       renderer.render(scene,portrait);
       ctx.drawImage(renderer.domElement,x,y,w,h);
+      const asset=assetFor(byId.get(wish.item));
+      const model=closeAssets.get(asset) || distantAssets.get(asset);
+      if (model) {
+        const size=226;
+        const badgeX=x+w-size-20;
+        const badgeY=y+h-size-19;
+        const badge = new T.Scene();
+        badge.background=new T.Color('#102f33').convertSRGBToLinear();
+        badge.add(ambient.clone(),directional.clone(),rim.clone());
+        const ornament=new T.Mesh(model.geometry,model.material);
+        ornament.rotation.y=.42;
+        badge.add(ornament);
+        const lens=new T.PerspectiveCamera(32,1,.1,25);
+        lens.position.set(.2,.08,4.65);
+        lens.lookAt(0,0,0);
+        renderer.setSize(size,size,false);
+        renderer.render(badge,lens);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(badgeX+size/2,badgeY+size/2,size/2-2,0,Math.PI*2);
+        ctx.clip();
+        ctx.drawImage(renderer.domElement,badgeX,badgeY,size,size);
+        ctx.restore();
+        ctx.strokeStyle='#e7ca91';
+        ctx.lineWidth=3;
+        ctx.beginPath();
+        ctx.arc(badgeX+size/2,badgeY+size/2,size/2-2,0,Math.PI*2);
+        ctx.stroke();
+      }
     } finally {
       hidden.forEach((object,i)=>{object.visible=visible[i];});
       fineFoliage.visible=fine;

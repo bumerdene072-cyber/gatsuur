@@ -26,6 +26,6 @@ Node.js 24 буюу түүнээс шинэ хувилбар дээр `npm start
 
 ### Эх 3D загварууд
 
-Утасны холын дүрслэлд хөнгөн GLB, ойрын тоглоомд дэлгэрэнгүй GLB ашиглана. Каталогийн нэрс нь таван импортолсон тоглоомын модель болон өнгөний хувилбаруудтай холбогдоно. Эх файлуудыг багасгаж, аппын мөчрийн координатад тааруулсан.
+Утасны холын дүрслэлд хөнгөн GLB, ойрын тоглоомд дэлгэрэнгүй GLB ашиглана. Каталогийн нэрс 11 импортолсон тоглоомын модель болон өнгөний хувилбаруудтай холбогдоно.
 
-Mint, CC0 1.0 Universal: [Undecorated Christmas Tree](https://mint.gg/free-3d-models/undecorated-christmas-tree), [Christmas Ornament Ball](https://mint.gg/free-3d-models/christmas-ornament-ball), [Blue Christmas Ornament](https://mint.gg/free-3d-models/blue-christmas-ornament), [Christmas Bell Pair](https://mint.gg/free-3d-models/christmas-bell-pair), [Christmas Candle Lantern](https://mint.gg/free-3d-models/christmas-candle-lantern), [Candy Cane Bundle](https://mint.gg/free-3d-models/candy-cane-bundle).
+Гацуурын шилмүүс, холтосны фото текстурыг [Poly Haven Pine Tree 01](https://polyhaven.com/a/pine_tree_01) эхээс авч, аппын 36 давхар мөчирт тааруулсан. Бөмбөлөг, дусал, од болон хонхны 9 загварыг [Innerscene Christmas baubles and ornaments set](https://www.innerscene.com/tools/library/3d-parts/christmas-baubles-and-ornaments-set-3cdd4517)-ээс салган, богино бүтэцтэй GLB болгосон. Хоёр эх нь CC0. Дэнлүү ба чихрийн таяг Mint-ийн загвараар үлдсэн.

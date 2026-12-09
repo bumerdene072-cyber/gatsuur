@@ -430,7 +430,7 @@ $('story').onclick = () => {
     ctx.beginPath();
     ctx.rect(74,378,932,1044);
     ctx.clip();
-    tree.paintStory(ctx,74,378,932,1044);
+    tree.paintStory(ctx,74,378,932,1044,wish);
     const shade=ctx.createLinearGradient(0,378,0,1422);
     shade.addColorStop(0,'#0c292e70');
     shade.addColorStop(.23,'#08212300');

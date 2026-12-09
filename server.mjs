@@ -26,7 +26,7 @@ db.exec(`
 const seeded = seedOrnaments(items);
 const seedById = new Map(seeded.map(wish => [wish.id, wish]));
 const seedMessages = ['Гэр бүл минь инээд хөөрөөр дүүрэн байгаасай.', 'Энэ жил зориг гаргаж, мөрөөдлөө эхлүүлнэ.', 'Найзуудтайгаа уулзах цаг улам олон байгаасай.', 'Холын замд гараад, шинэ газар үзэхийг хүсэж байна.', 'Хийх дуртай зүйлдээ илүү их цаг гаргана.'];
-const mimeTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.txt':'text/plain; charset=utf-8','.glb':'model/gltf-binary'};
+const mimeTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.txt':'text/plain; charset=utf-8','.glb':'model/gltf-binary','.jpg':'image/jpeg','.png':'image/png'};
 const secureCookie = process.env.SECURE_COOKIE === '1' ? '; Secure' : '';
 const audioTypes = new Set(['audio/webm','audio/ogg','audio/mp4']);
 const toWish = row => ({id:row.id, name:row.name, item:row.item, point:[row.x,row.y,row.z]});
