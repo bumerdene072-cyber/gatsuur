@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081812"><meta name="description" content="2027 оны хүслээ гацуурын мөчирт өлгөж, найзуудаа уриарай.">
+<title>Шивнэсэн Хүсэл — 2027</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/vendor/three.min.js"></script><script defer src="/vendor/OrbitControls.js"></script>
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><span class="mark">✧</span><span>Шивнэсэн Хүсэл<small>ШИНЭ ЖИЛ · 2027</small></span></a>
+  <button id="rehearse" class="quiet">✧ <span>12/31 Задрах мөчийг турших</span></button>
+</header>
+<main>
+  <div id="stage" aria-label="Интерактив 3D гацуур"></div>
+  <div class="vignette"></div>
+  <section class="intro" aria-labelledby="title">
+    <p class="eyebrow"><i></i> ХҮСЛИЙН ГАЦУУР</p>
+    <h1 id="title">Шивнэсэн<br><em>Хүсэл</em><span>✧</span></h1>
+    <p class="lead">Шинэ оны хүслээ шивнээд, гацуурынхаа дуртай мөчирт өлгөөрэй.</p>
+    <button id="compose" class="gold">✦ &nbsp; Хүслээ өлгөх</button>
+    <button id="open-catalog" class="catalog-link">Тоглоомын сан <span>↗</span></button>
+  </section>
+  <section class="vault" aria-label="Хүсэл задрах цаг">
+    <p class="eyebrow"><i></i> ХҮСЭЛ ЗАДРАХАД</p>
+    <div id="countdown" class="countdown"></div>
+    <p class="caption">12-р сарын 31 · 00:00 · Улаанбаатар</p>
+  </section>
+  <div id="placement" class="placement" hidden><p id="placement-hint">Мөчир дээр товшоод байрлалаа сонгоорой.</p><button class="gold" id="hang" disabled>Энд өлгөх ✨</button><button id="suggest" type="button">Сул мөчир олох</button><button id="cancel-placement" aria-label="Болих">✕</button></div>
+  <footer>
+    <div class="counter"><span>✧</span><strong id="wish-count">…</strong><span>хүсэл асаалаа</span></div>
+    <div class="tools">
+      <button id="reset" title="Бүх модыг харах" aria-label="Бүх модыг харах">⌂ <span>Бүх модыг харах</span></button>
+      <button id="random" title="Санамсаргүй хүсэл" aria-label="Санамсаргүй хүсэл">🎲 <span>Санамсаргүй хүсэл</span></button>
+      <button id="find" title="Нэрээр хайх" aria-label="Нэрээр хайх">⌕ <span>Нэрээр хайх</span></button>
+    </div>
+  </footer>
+</main>
+<dialog id="catalog"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <p class="eyebrow">✧ &nbsp; ХҮСЛИЙН ЧИМЭГЛЭЛ</p><h2>Тоглоомын сан</h2>
+  <div class="wallet"><span id="balance"></span><button id="topup">QPay цэнэглэх</button><button id="mystery">Нууц хайрцаг · 1,000₮</button></div>
+  <input id="catalog-query" type="search" placeholder="Тоглоом хайх" aria-label="Тоглоом хайх">
+  <div id="categories" class="categories"></div><div id="items" class="items"></div><button id="more">Дахин харах</button>
+</dialog>
+<dialog id="writer"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <p class="eyebrow">✧ &nbsp; ШИНЭ ОНЫ ТАНЫ ХҮСЭЛ</p><h2>Хүслээ шивнээрэй</h2>
+  <form id="wish-form">
+    <label for="name">Нэр</label><input id="name" maxlength="40" required placeholder="Таны нэр">
+    <label for="wish">2027 оны хүсэл</label><textarea id="wish" maxlength="500" rows="4" placeholder="Ирэх онд би …"></textarea>
+    <div class="voice"><button id="mic" type="button">🎙 Шивнэх</button><canvas id="wave" width="210" height="34" aria-label="Дууны долгион"></canvas></div>
+    <p id="voice-note" class="caption">15 секунд хүртэл бичнэ. Бичлэг 12/31-нд нийтэд нээгдэнэ.</p>
+    <button type="button" id="choose-item">Тоглоом сонгох</button><button class="gold" type="submit">Мөчир сонгох →</button>
+  </form>
+</dialog>
+<dialog id="search"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <h2>Нэрээр хайх</h2><input id="name-query" type="search" placeholder="Нэр бичээрэй" aria-label="Нэр"><div id="results"></div>
+</dialog>
+<dialog id="detail"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <div id="detail-body"></div><div class="actions"><button id="near">Найзын хажууд өлгөх ✨</button><button id="share">Урилга хуулах</button><button id="native-share" hidden>Хуваалцах</button><button id="story">Story зураг хадгалах</button></div>
+</dialog>
+<dialog id="payment"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <h2>QPay цэнэглэх</h2><p>Энэ нь туршилтын хэтэвч. Туршилтын эрхээр тоглоом сонгож болно.</p><button id="demo-credit" class="gold">5,000₮ туршилтаар нэмэх</button>
+</dialog>
+<div id="toast" role="status"></div>
+</body></html>
