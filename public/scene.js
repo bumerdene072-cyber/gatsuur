@@ -1,3 +1,4 @@
+import {makeModels, modelFamily} from './ornament-models.js';
 import {byId, emblem} from './catalogGenerator1000.js';
 import {branches, randomSequence, pointAt, clearance, distanceSquared} from './tree-model.js';
 
@@ -31,6 +32,27 @@ export function createTree(stage, hooks) {
   const rim = new T.DirectionalLight('#a9e8ff', .69);
   rim.position.set(6, 8, -8);
   scene.add(rim);
+  // Broad warm and cool studio reflections give lacquer and metal varied
+  // highlights without a network-fetched HDR texture.
+  const studio = new T.Scene();
+  studio.background = new T.Color(.045,.062,.055);
+  const panels = [
+    [-4,5,4,4,7,1.9,1.4,1.0], [4,3,1,2,6,.51,.78,1.0],
+    [0,6,-5,5,2,1.6,1.0,.43], [0,8,0,6,3,.76,.91,.84]
+  ];
+  for (const [x,y,z,w,h,r,g,b] of panels) {
+    const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(r,g,b),side:T.DoubleSide}));
+    panel.position.set(x,y,z);
+    panel.lookAt(0,0,0);
+    studio.add(panel);
+  }
+  const pmrem=new T.PMREMGenerator(renderer);
+  const reflections=pmrem.fromScene(studio,.16);
+  studio.traverse(object=>{
+    object.geometry?.dispose();
+    object.material?.dispose();
+  });
+  pmrem.dispose();
   const rng = randomSequence(270027);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dummy = new T.Object3D();
@@ -39,7 +61,7 @@ export function createTree(stage, hooks) {
   const woody = new T.InstancedMesh(branchShape, new T.MeshStandardMaterial({color:'#493022'}), branches.length * 2);
   const targets = new T.InstancedMesh(new T.CylinderGeometry(.09,.09,1,6), new T.MeshBasicMaterial(), branches.length);
   targets.visible = false;
-  const positions = [], colors = [], extra = [], extraColors = [];
+  const positions = [], colors = [], extra = [], extraColors = [], sprays = [], sprayColors = [];
   const palette = ['#153f2e','#236443','#326748','#0b3c2c','#478168','#5b896e','#adceb9'].map(color => new T.Color(color).convertSRGBToLinear());
   function cylinder(batch, index, a, b, thickness = 1) {
     const axis = b.clone().sub(a);
@@ -59,9 +81,30 @@ export function createTree(stage, hooks) {
     if (col) mesh.setAttribute('color',new T.Float32BufferAttribute(col,3));
     return mesh;
   }
-  const coneShape = new T.SphereGeometry(.12, 7, 5);
+  function blade(origin, tip, width, color) {
+    const axis = tip.clone().sub(origin);
+    const wing = new T.Vector3(-axis.z,0,axis.x).normalize().multiplyScalar(width);
+    const ridge = origin.clone().lerp(tip,.30);
+    ridge.y += width*.55;
+    for (const [edge, shade] of [[-1,.62],[1,1.18]]) {
+      const base = origin.clone().addScaledVector(wing,edge);
+      for (const [point,intensity] of [[base,shade*.72],[ridge,shade],[tip,shade*1.17]]) {
+        sprays.push(point.x,point.y,point.z);
+        sprayColors.push(color.r*intensity,color.g*intensity,color.b*intensity);
+      }
+    }
+  }
+  const coneShape = new T.LatheGeometry(
+    [[0,-.17],[.07,-.14],[.11,-.08],[.13,0],[.10,.1],[.05,.16],[0,.19]]
+      .map(([x,y])=>new T.Vector2(x,y)), 12
+  );
   const coneMesh = new T.InstancedMesh(coneShape,new T.MeshStandardMaterial({color:'#73432f',roughness:.88,flatShading:true}),120);
   let coneCount = 0;
+  const scaleGeometry = new T.SphereGeometry(.055,6,4);
+  const coneScales = new T.InstancedMesh(scaleGeometry,new T.MeshStandardMaterial({
+    color:new T.Color('#986142').convertSRGBToLinear(),roughness:.70,flatShading:true
+  }),120*28);
+  let scaleCount=0;
   for (const [index, branch] of branches.entries()) {
     const p = t => new T.Vector3(...pointAt(branch,t));
     cylinder(woody,index * 2,p(0),p(.58),Math.max(.25,branch.radius / 4));
@@ -77,6 +120,15 @@ export function createTree(stage, hooks) {
         const tip = p(Math.min(1.025,t + .08 + rng() * .09)).addScaledVector(tangent, side * breadth * (.5+rng()*.55));
         tip.y += (rng()-.46)*.28;
         const tone = palette[Math.floor(rng()*6)];
+        const sprayTone = palette[(index+k)%5];
+        for (let j=0;j<6;j++) {
+          const twig = root.clone().lerp(tip,j/6);
+          const end = twig.clone().addScaledVector(tangent,side*(.063 + breadth*.22));
+          end.x += Math.cos(branch.angle)*(.13+j*.009);
+          end.z += Math.sin(branch.angle)*(.13+j*.009);
+          end.y += .035 + .035*Math.sin(j*4+index);
+          blade(twig,end,.015+.008*Math.sin(j*2+index)**2,sprayTone);
+        }
         line(positions,colors,root,tip,tone,.65);
         for (let n=0;n<8;n++) {
           const origin = root.clone().lerp(tip,n/8);
@@ -97,11 +149,24 @@ export function createTree(stage, hooks) {
       dummy.scale.set(.63,1.31,.62);
       dummy.updateMatrix();
       coneMesh.setMatrixAt(coneCount++,dummy.matrix);
+      const body = dummy.position.clone();
+      for (let j=0;j<28;j++) {
+        const angle=j*2.39996;
+        const t=j/27;
+        const radius=.091*Math.sin(Math.PI*(.14+.79*t));
+        dummy.position.copy(body).add(new T.Vector3(Math.cos(angle)*radius,(t-.5)*.37,Math.sin(angle)*radius));
+        dummy.rotation.set(.25,Math.PI/2-angle,.22);
+        dummy.scale.set(.94,.54,.56);
+        dummy.updateMatrix();
+        coneScales.setMatrixAt(scaleCount++,dummy.matrix);
+      }
     }
   }
   coneMesh.count = coneCount;
   const foliage = new T.LineBasicMaterial({vertexColors:true});
-  scene.add(woody,targets,coneMesh,new T.LineSegments(geometry(positions,colors),foliage));
+  coneScales.count=scaleCount;
+  const needleCanopy=new T.Mesh(geometry(sprays,sprayColors),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  scene.add(woody,targets,coneMesh,coneScales,needleCanopy,new T.LineSegments(geometry(positions,colors),foliage));
   const fineFoliage = new T.LineSegments(geometry(extra,extraColors),foliage);
   scene.add(fineFoliage);
   const trunk = new T.Mesh(new T.CylinderGeometry(.027,.31,10.8,11),new T.MeshStandardMaterial({color:'#593d2b', roughness:.94}));
@@ -129,8 +194,21 @@ export function createTree(stage, hooks) {
     const height = .24+rng()*.49;
     const boxColors = ['#792c43','#23503f','#5b384c','#8a703b'];
     const box = new T.Mesh(new T.BoxGeometry(width,height,width),new T.MeshStandardMaterial({color:boxColors[i%boxColors.length],roughness:.6}));
-    const ribbon = new T.MeshStandardMaterial({color:i%3===0?'#e4b3a5':'#e1b36a', metalness:.35,roughness:.46});
+    const ribbon = new T.MeshStandardMaterial({color:i%3===0?'#ebc7ba':'#e3b664',emissive:'#392510',emissiveIntensity:.12,metalness:.48,roughness:.34});
     packageBox.add(box,new T.Mesh(new T.BoxGeometry(width*.16,height+.014,width+.013),ribbon),new T.Mesh(new T.BoxGeometry(width+.014,height+.018,width*.15),ribbon));
+    const lid = new T.Mesh(new T.BoxGeometry(width*1.04,.079,width*1.04),box.material);
+    lid.position.y=height*.43;
+    packageBox.add(lid);
+    for (const side of [-1,1]) {
+      const bow = new T.Mesh(new T.TorusGeometry(width*.18,width*.044,6,16),ribbon);
+      bow.position.set(side*width*.14,height*.55,0);
+      bow.rotation.set(.18,side*.31,-side*.29);
+      bow.scale.set(1,.61,.68);
+      packageBox.add(bow);
+    }
+    const knot=new T.Mesh(new T.SphereGeometry(width*.063,8,5),ribbon);
+    knot.position.y=height*.56;
+    packageBox.add(knot);
     const angle = i * 2.4;
     const ring = 3.0 + rng()*2.2;
     packageBox.position.set(Math.cos(angle)*ring,height/2-.06,Math.sin(angle)*ring);
@@ -138,15 +216,24 @@ export function createTree(stage, hooks) {
     scene.add(packageBox);
   }
 
-  const starOutline = new T.Shape();
-  for (let i=0;i<16;i++) {
-    const a = Math.PI/2 + i*Math.PI/8;
-    const radius = i%2 ? .24 : (i%4 ? .47 : .66);
-    const x = Math.cos(a)*radius, y = Math.sin(a)*radius;
-    if (i === 0) starOutline.moveTo(x,y); else starOutline.lineTo(x,y);
+  const starVertices = [], starColors = [];
+  const starGold = ['#ffc568','#a06225','#f6a83d','#edcd93'].map(hex=>new T.Color(hex).convertSRGBToLinear());
+  for (const side of [1,-1]) for (let i=0;i<16;i++) {
+    const tip = j=>{
+      const angle=Math.PI/2+j*Math.PI/8;
+      const radius=j%2 ? .21 : j%4 ? .48 : .72;
+      return [Math.cos(angle)*radius,Math.sin(angle)*radius,0];
+    };
+    const face = side===1 ? [tip(i),tip(i+1)] : [tip(i+1),tip(i)];
+    starVertices.push(0,0,side*.22,...face.flat());
+    const gold=starGold[i%4];
+    for(let n=0;n<3;n++) starColors.push(gold.r,gold.g,gold.b);
   }
-  starOutline.closePath();
-  const star = new T.Mesh(new T.ExtrudeGeometry(starOutline,{depth:.09,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2}),new T.MeshStandardMaterial({color:'#fbd184',metalness:.52,roughness:.25,emissive:'#f29732',emissiveIntensity:.8}));
+  const starGeometry=geometry(starVertices,starColors);
+  starGeometry.computeVertexNormals();
+  const star = new T.Mesh(starGeometry,new T.MeshStandardMaterial({
+    vertexColors:true,metalness:.37,roughness:.23,emissive:'#b65b19',emissiveIntensity:.43
+  }));
   star.position.set(0,11.41,0);
   scene.add(star);
 
@@ -157,7 +244,7 @@ export function createTree(stage, hooks) {
     const glow = ctx.createRadialGradient(32,32,0,32,32,32);
     glow.addColorStop(0,'rgba(255,255,255,1)');
     glow.addColorStop(.15,'rgba(255,255,255,.9)');
-    glow.addColorStop(.35,'rgba(255,255,255,.25)');
+    glow.addColorStop(.39,'rgba(255,255,255,.35)');
     glow.addColorStop(1,'rgba(255,255,255,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0,0,64,64);
@@ -174,11 +261,20 @@ export function createTree(stage, hooks) {
     const tier = Math.min(35,Math.floor(i / 330 * 36));
     const candidates = branches.filter(branch => branch.tier === tier);
     const branch = candidates.reduce((best,branch) => Math.cos(branch.angle-angle) > Math.cos(best.angle-angle) ? branch : best);
-    const point = pointAt(branch,1.055);
+    const point = pointAt(branch,1.09);
     lightPoints.push(point[0],point[1]+.022,point[2]);
   }
-  const lightMaterial = new T.PointsMaterial({color:'#ffb450',map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,size:.206,opacity:.92});
+  const lightMaterial = new T.PointsMaterial({color:'#ffad37',map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,size:.37,opacity:1});
   scene.add(new T.Points(geometry(lightPoints),lightMaterial));
+  const bulbs=new T.InstancedMesh(new T.SphereGeometry(.031,6,4),new T.MeshBasicMaterial({color:'#ffd070'}),lightPoints.length/3);
+  dummy.scale.setScalar(1);
+  dummy.rotation.set(0,0,0);
+  for (let i=0;i<bulbs.count;i++) {
+    dummy.position.fromArray(lightPoints,i*3);
+    dummy.updateMatrix();
+    bulbs.setMatrixAt(i,dummy.matrix);
+  }
+  scene.add(bulbs);
   function motes(count, color, size, extent) {
     const points = [];
     for (let i=0;i<count;i++) points.push((rng()-.5)*extent,rng()*18,(rng()-.5)*extent);
@@ -194,7 +290,7 @@ export function createTree(stage, hooks) {
 
   const animation = {value:0};
   const celebration = {value:0};
-  const ornamentMaterial = new T.MeshPhysicalMaterial({color:'#ffffff',metalness:.28,roughness:.28,clearcoat:.75});
+  const ornamentMaterial = new T.MeshPhysicalMaterial({color:'#ffffff',metalness:.34,roughness:.31,clearcoat:.82,envMap:reflections.texture,envMapIntensity:.73});
   ornamentMaterial.onBeforeCompile = shader => {
     shader.uniforms.wishTime = animation;
     shader.uniforms.wishParty = celebration;
@@ -210,21 +306,27 @@ export function createTree(stage, hooks) {
       transformed.xy = mat2(c,s,-s,c)*pendulum - vec2(0.,1.75);
     `);
   };
-  const distant = new T.SphereGeometry(1,10,7);
+  const models = makeModels(T);
+  const batches = new Map();
+  const batchSlots = new Map();
   const close = new T.SphereGeometry(1,32,20);
-  let ornaments = new T.InstancedMesh(distant,ornamentMaterial,1);
-  ornaments.count = 0;
-  ornaments.frustumCulled = false;
-  scene.add(ornaments);
-  const decoration = new T.Mesh(close,new T.MeshPhysicalMaterial({metalness:.27,roughness:.20,clearcoat:1}));
+  const decoration = new T.Mesh(close,new T.MeshPhysicalMaterial({metalness:.33,roughness:.24,clearcoat:1,envMap:reflections.texture,envMapIntensity:1.05}));
   decoration.visible = false;
   scene.add(decoration);
+  const heroRing = new T.Mesh(new T.TorusGeometry(1,.055,8,32),new T.MeshStandardMaterial({
+    color:new T.Color('#ffd494').convertSRGBToLinear(),emissive:'#925619',emissiveIntensity:.18,metalness:.57,roughness:.3
+  }));
+  heroRing.visible = false;
+  scene.add(heroRing);
   const emblemSprite = new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false}));
   emblemSprite.visible = false;
   scene.add(emblemSprite);
   const cap = new T.Mesh(new T.CylinderGeometry(.028,.035,.054,9),new T.MeshStandardMaterial({color:'#f5d387', metalness:.7,roughness:.27}));
   cap.visible = false;
   scene.add(cap);
+  const loop = new T.Mesh(new T.TorusGeometry(.019,.004,6,12),cap.material);
+  loop.visible = false;
+  scene.add(loop);
   const lineCord = new T.Line(geometry([0,0,0,0,0,0]),new T.LineBasicMaterial({color:'#d5b57a'}));
   lineCord.visible = false;
   lineCord.frustumCulled = false;
@@ -244,7 +346,7 @@ export function createTree(stage, hooks) {
   const pointer = new T.Vector2();
   const offset = new T.Vector3(), target = new T.Vector3(), center = new T.Vector3();
   const spritePosition = new T.Vector3();
-  const sizeOf = wish => byId.get(wish.item).vip ? .088 : .068 + (wish.id.length % 4) * .003;
+  const sizeOf = wish => byId.get(wish.item).vip ? .11 : .071 + (wish.id.length % 4) * .004;
   function home() {
     const mobile = stage.clientWidth < 680;
     const aspect = stage.clientWidth / Math.max(1,stage.clientHeight);
@@ -279,26 +381,38 @@ export function createTree(stage, hooks) {
   }
   function updateWishes(records) {
     wishes = records;
-    if (ornaments.instanceMatrix.count < records.length) {
-      scene.remove(ornaments);
-      ornaments.dispose();
-      ornaments = new T.InstancedMesh(distant,ornamentMaterial,Math.max(records.length,Math.ceil(records.length*1.24)));
-      ornaments.frustumCulled = false;
-      scene.add(ornaments);
-    }
-    ornaments.count = records.length;
-    dummy.rotation.set(0,0,0);
-    records.forEach((wish,i) => {
-      dummy.position.set(...wish.point);
-      const size = sizeOf(wish);
-      dummy.position.y -= size*1.75;
-      dummy.scale.setScalar(size);
-      dummy.updateMatrix();
-      ornaments.setMatrixAt(i,dummy.matrix);
-      ornaments.setColorAt(i,new T.Color(byId.get(wish.item).color).convertSRGBToLinear());
+    const families = new Map();
+    records.forEach(wish => {
+      const family=modelFamily(byId.get(wish.item));
+      if (!families.has(family)) families.set(family,[]);
+      families.get(family).push(wish);
     });
-    ornaments.instanceMatrix.needsUpdate = true;
-    if (ornaments.instanceColor) ornaments.instanceColor.needsUpdate = true;
+    batchSlots.clear();
+    dummy.rotation.set(0,0,0);
+    for (const [family,members] of families) {
+      let batch=batches.get(family);
+      if (!batch || batch.instanceMatrix.count < members.length) {
+        if (batch) {scene.remove(batch); batch.dispose();}
+        batch=new T.InstancedMesh(models.get(family),ornamentMaterial,Math.ceil(members.length*1.2));
+        batch.frustumCulled=false;
+        batches.set(family,batch);
+        scene.add(batch);
+      }
+      batch.count=members.length;
+      members.forEach((wish,i) => {
+        dummy.position.set(...wish.point);
+        const size=sizeOf(wish);
+        dummy.position.y-=size*1.75;
+        dummy.scale.setScalar(size);
+        dummy.updateMatrix();
+        batch.setMatrixAt(i,dummy.matrix);
+        batch.setColorAt(i,new T.Color(byId.get(wish.item).color).convertSRGBToLinear());
+        batchSlots.set(wish.id,{batch,index:i});
+      });
+      batch.instanceMatrix.needsUpdate=true;
+      batch.instanceColor.needsUpdate=true;
+    }
+    restore.length=0;
   }
   function focus(wish) {
     selected = wish;
@@ -432,10 +546,14 @@ export function createTree(stage, hooks) {
     const size = sizeOf(wish);
     const item = byId.get(wish.item);
     decoration.position.set(...sway(wish,time,.21+.15*celebration.value));
+    decoration.geometry = modelFamily(item)==='orb' ? close : models.get(modelFamily(item));
     decoration.scale.setScalar(size * 1.08);
+    decoration.rotation.y = Math.atan2(camera.position.x-decoration.position.x,camera.position.z-decoration.position.z);
     decoration.material.color.set(item.color).convertSRGBToLinear();
     decoration.material.emissive.set(item.vip ? item.color : '#000000');
     decoration.material.emissiveIntensity = item.vip ? .35 : 0;
+    decoration.material.roughness = modelFamily(item)==='crystal' ? .16 : .26;
+    decoration.material.metalness = item.vip ? .56 : .29;
     if (heroItem !== item) {
       heroItem = item;
       heroTexture?.dispose();
@@ -446,9 +564,15 @@ export function createTree(stage, hooks) {
     }
     spritePosition.copy(camera.position).sub(decoration.position).normalize();
     emblemSprite.position.copy(decoration.position).addScaledVector(spritePosition,size*.99);
-    emblemSprite.scale.setScalar(size*1.47);
+    emblemSprite.scale.set(size*.96,size*.96,1);
+    heroRing.position.copy(decoration.position).addScaledVector(spritePosition,size*.99);
+    heroRing.scale.setScalar(size*.44);
+    heroRing.quaternion.copy(camera.quaternion);
     cap.position.copy(decoration.position);
     cap.position.y += size;
+    loop.position.copy(cap.position);
+    loop.position.y+=.033;
+    loop.rotation.y=decoration.rotation.y;
     const cord = lineCord.geometry.attributes.position;
     cord.setXYZ(0,...wish.point);
     cord.setXYZ(1,cap.position.x,cap.position.y,cap.position.z);
@@ -459,22 +583,24 @@ export function createTree(stage, hooks) {
     const distance = camera.position.distanceTo(controls.target);
     const nearest = heroWish || (distance < 3 ? wishes.find(wish => center.set(...wish.point).distanceTo(controls.target)<.29) : null);
     const active = Boolean(nearest && camera.position.distanceTo(center.set(...nearest.point)) < 5);
-    decoration.visible = emblemSprite.visible = cap.visible = lineCord.visible = active;
+    decoration.visible = emblemSprite.visible = cap.visible = loop.visible = lineCord.visible = heroRing.visible = active;
     if (restore.length && (!active || restore[0][0] !== nearest.id)) {
       const [id,matrix] = restore.pop();
-      const index = wishes.findIndex(wish => wish.id === id);
-      if (index >= 0) ornaments.setMatrixAt(index,matrix);
-      ornaments.instanceMatrix.needsUpdate = true;
+      const slot = batchSlots.get(id);
+      if (slot) {
+        slot.batch.setMatrixAt(slot.index,matrix);
+        slot.batch.instanceMatrix.needsUpdate = true;
+      }
     }
     if (!active) return;
     if (!restore.length) {
-      const index = wishes.indexOf(nearest);
-      if (index >= 0) {
+      const slot = batchSlots.get(nearest.id);
+      if (slot) {
         const matrix = new T.Matrix4();
-        ornaments.getMatrixAt(index,matrix);
+        slot.batch.getMatrixAt(slot.index,matrix);
         restore.push([nearest.id,matrix]);
-        ornaments.setMatrixAt(index,new T.Matrix4().makeScale(.000001,.000001,.000001));
-        ornaments.instanceMatrix.needsUpdate = true;
+        slot.batch.setMatrixAt(slot.index,new T.Matrix4().makeScale(.000001,.000001,.000001));
+        slot.batch.instanceMatrix.needsUpdate = true;
       }
     }
     hero(nearest,time);
@@ -495,7 +621,7 @@ export function createTree(stage, hooks) {
     const festival = (now-partySince)/1000;
     celebration.value = festival < 6 && !reduced ? 1 : 0;
     lightMaterial.opacity = festival < 6 ? 1 : .78+Math.sin(time*2)*.15;
-    lightMaterial.size = festival < 6 ? .30 : .206;
+    lightMaterial.size = festival < 6 ? .49 : .37;
     if (transition) {
       const t = Math.min(1,(now-transition.started)/(reduced ? 1 : 650));
       const ease = 1-(1-t)**3;
@@ -506,7 +632,10 @@ export function createTree(stage, hooks) {
     controls.target.y = Math.max(.2,controls.target.y);
     controls.update();
     if (camera.position.y < .25) camera.position.y = .25;
-    fineFoliage.visible = camera.position.distanceTo(controls.target) < 17 || slow < 32;
+    const closeToTree=camera.position.distanceTo(controls.target)<13;
+    fineFoliage.visible = closeToTree || slow < 32;
+    coneScales.visible = closeToTree;
+    needleCanopy.visible = closeToTree || slow < 52;
     flakes.position.y = -(time*.53)%3;
     flakes.rotation.y = time*.032;
     fireflies.rotation.y = -time*.055;
