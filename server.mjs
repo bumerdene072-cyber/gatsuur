@@ -26,7 +26,7 @@ db.exec(`
 const seeded = seedOrnaments(items);
 const seedById = new Map(seeded.map(wish => [wish.id, wish]));
 const seedMessages = ['Гэр бүл минь инээд хөөрөөр дүүрэн байгаасай.', 'Энэ жил зориг гаргаж, мөрөөдлөө эхлүүлнэ.', 'Найзуудтайгаа уулзах цаг улам олон байгаасай.', 'Холын замд гараад, шинэ газар үзэхийг хүсэж байна.', 'Хийх дуртай зүйлдээ илүү их цаг гаргана.'];
-const mimeTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.txt':'text/plain; charset=utf-8'};
+const mimeTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.txt':'text/plain; charset=utf-8','.glb':'model/gltf-binary'};
 const secureCookie = process.env.SECURE_COOKIE === '1' ? '; Secure' : '';
 const audioTypes = new Set(['audio/webm','audio/ogg','audio/mp4']);
 const toWish = row => ({id:row.id, name:row.name, item:row.item, point:[row.x,row.y,row.z]});
@@ -128,7 +128,7 @@ const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'");
   try {
     const path = new URL(req.url, 'http://localhost').pathname;
     if (req.method === 'GET' && path === '/api/tree') {
@@ -181,7 +181,7 @@ const server = createServer(async (req, res) => {
     if (!file.startsWith(root) || !mime) throw error(404,'Хуудас олдсонгүй.');
     const stat = statSync(file, {throwIfNoEntry:false});
     if (!stat?.isFile()) throw error(404,'Хуудас олдсонгүй.');
-    res.writeHead(200, {'Content-Type':mime,'Content-Length':stat.size,'Cache-Control':path.startsWith('/vendor/')?'public, max-age=604800':'no-cache'});
+    res.writeHead(200, {'Content-Type':mime,'Content-Length':stat.size,'Cache-Control':/^\/(vendor|models)\//.test(path)?'public, max-age=604800':'no-cache'});
     if (req.method === 'HEAD') return res.end();
     createReadStream(file).pipe(res);
   } catch (exception) {

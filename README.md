@@ -23,3 +23,9 @@ Node.js 24 буюу түүнээс шинэ хувилбар дээр `npm start
 - Нийтэд дэлгэхээс өмнө зорилтот төхөөрөмжүүд дээр гүйцэтгэл, iOS/Android дотоод хөтөч дээр микрофон, хуваалцах цэсийг шалгана. Нийтэд нээгдэх бичлэг, бичвэрт зориулсан контентын модерац болон нууцлалын нөхцөлийг үйлчилгээний эзэмшигч тогтооно.
 
 Тоглоомуудыг 15 төрлийн эзлэхүүнтэй хэлбэрээр дүрсэлнэ. Нэг хэлбэрийн тоглоомууд GPU дээр бүлэг болж, ойрын тоглоомд хээ, металл гогцоо, тусгал тусдаа харагдана. Мөчрийн байрлал болон хүсэл хадгалах бүтэц хэвээр.
+
+### Эх 3D загварууд
+
+Утасны холын дүрслэлд хөнгөн GLB, ойрын тоглоомд дэлгэрэнгүй GLB ашиглана. Каталогийн нэрс нь таван импортолсон тоглоомын модель болон өнгөний хувилбаруудтай холбогдоно. Эх файлуудыг багасгаж, аппын мөчрийн координатад тааруулсан.
+
+Mint, CC0 1.0 Universal: [Undecorated Christmas Tree](https://mint.gg/free-3d-models/undecorated-christmas-tree), [Christmas Ornament Ball](https://mint.gg/free-3d-models/christmas-ornament-ball), [Blue Christmas Ornament](https://mint.gg/free-3d-models/blue-christmas-ornament), [Christmas Bell Pair](https://mint.gg/free-3d-models/christmas-bell-pair), [Christmas Candle Lantern](https://mint.gg/free-3d-models/christmas-candle-lantern), [Candy Cane Bundle](https://mint.gg/free-3d-models/candy-cane-bundle).

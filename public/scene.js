@@ -1,6 +1,7 @@
+import {assetFor,createModelLibrary} from './imported-models.js';
 import {makeModels, modelFamily} from './ornament-models.js';
 import {byId, emblem} from './catalogGenerator1000.js';
-import {branches, randomSequence, pointAt, clearance, distanceSquared} from './tree-model.js';
+import {branches, randomSequence, pointAt, clearance, distanceSquared, radiusAt} from './tree-model.js';
 
 export function createTree(stage, hooks) {
   const T = window.THREE;
@@ -47,12 +48,19 @@ export function createTree(stage, hooks) {
     studio.add(panel);
   }
   const pmrem=new T.PMREMGenerator(renderer);
-  const reflections=pmrem.fromScene(studio,.16);
+  const reflections=pmrem.fromScene(studio,.035);
   studio.traverse(object=>{
     object.geometry?.dispose();
     object.material?.dispose();
   });
   pmrem.dispose();
+  const library=createModelLibrary(T,reflections.texture);
+  const distantAssets=new Map();
+  const closeAssets=new Map();
+  let importedFir=false;
+  function assetError(error) {
+    console.warn('A 3D asset could not be loaded; using fallback geometry.',error);
+  }
   const rng = randomSequence(270027);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dummy = new T.Object3D();
@@ -167,7 +175,8 @@ export function createTree(stage, hooks) {
   const foliage = new T.LineBasicMaterial({vertexColors:true});
   coneScales.count=scaleCount;
   const needleCanopy=new T.Mesh(geometry(sprays,sprayColors),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
-  scene.add(woody,targets,coneMesh,coneScales,needleCanopy,new T.LineSegments(geometry(positions,colors),foliage));
+  const coarseFoliage=new T.LineSegments(geometry(positions,colors),foliage);
+  scene.add(woody,targets,coneMesh,coneScales,needleCanopy,coarseFoliage);
   const fineFoliage = new T.LineSegments(geometry(extra,extraColors),foliage);
   scene.add(fineFoliage);
   const trunk = new T.Mesh(new T.CylinderGeometry(.027,.31,10.8,11),new T.MeshStandardMaterial({color:'#593d2b', roughness:.94}));
@@ -335,6 +344,7 @@ export function createTree(stage, hooks) {
     shader.vertexShader = 'uniform float wishTime; uniform float wishParty;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
+      #ifdef USE_INSTANCING
       vec3 attachment = instanceMatrix[3].xyz;
       attachment.y += instanceMatrix[1].y * 1.75;
       float phase = dot(attachment, vec3(2.7, .81, 3.1));
@@ -342,6 +352,7 @@ export function createTree(stage, hooks) {
       float c = cos(sway), s = sin(sway);
       vec2 pendulum = transformed.xy + vec2(0., 1.75);
       transformed.xy = mat2(c,s,-s,c)*pendulum - vec2(0.,1.75);
+      #endif
     `);
   };
   const models = makeModels(T);
@@ -349,6 +360,7 @@ export function createTree(stage, hooks) {
   const batchSlots = new Map();
   const close = new T.SphereGeometry(1,32,20);
   const decoration = new T.Mesh(close,new T.MeshPhysicalMaterial({metalness:.33,roughness:.24,clearcoat:1,envMap:reflections.texture,envMapIntensity:1.05}));
+  const fallbackMaterial=decoration.material;
   decoration.visible = false;
   scene.add(decoration);
   const heroRing = new T.Mesh(new T.TorusGeometry(1,.055,8,32),new T.MeshStandardMaterial({
@@ -420,8 +432,11 @@ export function createTree(stage, hooks) {
   function updateWishes(records) {
     wishes = records;
     const families = new Map();
+    for (const batch of batches.values()) batch.count=0;
     records.forEach(wish => {
-      const family=modelFamily(byId.get(wish.item));
+      const item=byId.get(wish.item);
+      const asset=assetFor(item);
+      const family=distantAssets.has(asset) ? asset : modelFamily(item);
       if (!families.has(family)) families.set(family,[]);
       families.get(family).push(wish);
     });
@@ -431,7 +446,8 @@ export function createTree(stage, hooks) {
       let batch=batches.get(family);
       if (!batch || batch.instanceMatrix.count < members.length) {
         if (batch) {scene.remove(batch); batch.dispose();}
-        batch=new T.InstancedMesh(models.get(family),ornamentMaterial,Math.ceil(members.length*1.2));
+        const imported=distantAssets.get(family);
+        batch=new T.InstancedMesh(imported?.geometry || models.get(family),imported?.material || ornamentMaterial,Math.ceil(members.length*1.2));
         batch.frustumCulled=false;
         batches.set(family,batch);
         scene.add(batch);
@@ -444,7 +460,9 @@ export function createTree(stage, hooks) {
         dummy.scale.setScalar(size);
         dummy.updateMatrix();
         batch.setMatrixAt(i,dummy.matrix);
-        batch.setColorAt(i,new T.Color(byId.get(wish.item).color).convertSRGBToLinear());
+        const tint=new T.Color(byId.get(wish.item).color).convertSRGBToLinear();
+        if(distantAssets.has(family)) tint.lerp(new T.Color(1,1,1),.81);
+        batch.setColorAt(i,tint);
         batchSlots.set(wish.id,{batch,index:i});
       });
       batch.instanceMatrix.needsUpdate=true;
@@ -454,6 +472,7 @@ export function createTree(stage, hooks) {
   }
   function focus(wish) {
     selected = wish;
+    loadClose(assetFor(byId.get(wish.item)));
     const point = new T.Vector3(...wish.point);
     const outward = new T.Vector3(point.x,.25,point.z).normalize();
     const position = point.clone().addScaledVector(outward,1.85);
@@ -580,37 +599,52 @@ export function createTree(stage, hooks) {
     if (anchor) {guide.position.set(...anchor); guide.position.y -= .12;}
   });
 
+  function loadClose(asset) {
+    if (closeAssets.has(asset)) return;
+    closeAssets.set(asset,null);
+    library.ornament(asset,false).then(model=>{closeAssets.set(asset,model);stage.dataset.closeModel=asset;}).catch(assetError);
+  }
   function hero(wish,time) {
     const size = sizeOf(wish);
     const item = byId.get(wish.item);
     decoration.position.set(...sway(wish,time,.21+.15*celebration.value));
-    decoration.geometry = modelFamily(item)==='orb' ? close : models.get(modelFamily(item));
+    const asset=assetFor(item);
+    loadClose(asset);
+    const imported=closeAssets.get(asset) || distantAssets.get(asset);
+    decoration.geometry = imported?.geometry || (modelFamily(item)==='orb' ? close : models.get(modelFamily(item)));
+    decoration.material=imported?.material || fallbackMaterial;
     decoration.scale.setScalar(size * 1.08);
     decoration.rotation.y = Math.atan2(camera.position.x-decoration.position.x,camera.position.z-decoration.position.z);
-    decoration.material.color.set(item.color).convertSRGBToLinear();
-    decoration.material.emissive.set(item.vip ? item.color : '#000000');
-    decoration.material.emissiveIntensity = item.vip ? .35 : 0;
-    decoration.material.roughness = modelFamily(item)==='crystal' ? .16 : .26;
-    decoration.material.metalness = item.vip ? .56 : .29;
-    if (heroItem !== item) {
-      heroItem = item;
-      heroTexture?.dispose();
-      heroTexture = new T.TextureLoader().load(emblem(item));
-      heroTexture.encoding = T.sRGBEncoding;
-      emblemSprite.material.map = heroTexture;
-      emblemSprite.material.needsUpdate = true;
+    if (imported) {
+      emblemSprite.visible=heroRing.visible=cap.visible=loop.visible=false;
+      cap.position.copy(decoration.position);
+      cap.position.y+=size*imported.top;
+    } else {
+      decoration.material.color.set(item.color).convertSRGBToLinear();
+      decoration.material.emissive.set(item.vip ? item.color : '#000000');
+      decoration.material.emissiveIntensity = item.vip ? .35 : 0;
+      decoration.material.roughness = modelFamily(item)==='crystal' ? .16 : .26;
+      decoration.material.metalness = item.vip ? .56 : .29;
+      if (heroItem !== item) {
+        heroItem = item;
+        heroTexture?.dispose();
+        heroTexture = new T.TextureLoader().load(emblem(item));
+        heroTexture.encoding = T.sRGBEncoding;
+        emblemSprite.material.map = heroTexture;
+        emblemSprite.material.needsUpdate = true;
+      }
+      spritePosition.copy(camera.position).sub(decoration.position).normalize();
+      emblemSprite.position.copy(decoration.position).addScaledVector(spritePosition,size*.99);
+      emblemSprite.scale.set(size*.96,size*.96,1);
+      heroRing.position.copy(decoration.position).addScaledVector(spritePosition,size*.99);
+      heroRing.scale.setScalar(size*.44);
+      heroRing.quaternion.copy(camera.quaternion);
+      cap.position.copy(decoration.position);
+      cap.position.y += size;
+      loop.position.copy(cap.position);
+      loop.position.y+=.033;
+      loop.rotation.y=decoration.rotation.y;
     }
-    spritePosition.copy(camera.position).sub(decoration.position).normalize();
-    emblemSprite.position.copy(decoration.position).addScaledVector(spritePosition,size*.99);
-    emblemSprite.scale.set(size*.96,size*.96,1);
-    heroRing.position.copy(decoration.position).addScaledVector(spritePosition,size*.99);
-    heroRing.scale.setScalar(size*.44);
-    heroRing.quaternion.copy(camera.quaternion);
-    cap.position.copy(decoration.position);
-    cap.position.y += size;
-    loop.position.copy(cap.position);
-    loop.position.y+=.033;
-    loop.rotation.y=decoration.rotation.y;
     const cord = lineCord.geometry.attributes.position;
     cord.setXYZ(0,...wish.point);
     cord.setXYZ(1,cap.position.x,cap.position.y,cap.position.z);
@@ -671,7 +705,7 @@ export function createTree(stage, hooks) {
     controls.update();
     if (camera.position.y < .25) camera.position.y = .25;
     const closeToTree=camera.position.distanceTo(controls.target)<13;
-    fineFoliage.visible = closeToTree || slow < 32;
+    fineFoliage.visible = closeToTree || (!importedFir && slow < 32);
     coneScales.visible = closeToTree;
     needleCanopy.visible = closeToTree || slow < 52;
     flakes.position.y = -(time*.53)%3;
@@ -706,6 +740,21 @@ export function createTree(stage, hooks) {
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();hooks.notice('3D дүрслэл түр тасалдлаа.');});
+  library.fir(radiusAt).then(tree=>{
+    scene.add(tree);
+    importedFir=true;
+    trunk.visible=woody.visible=false;
+    stage.dataset.treeModel='imported';
+  }).catch(assetError);
+  Promise.allSettled(library.ornamentAssets.map(async name=>{
+    const model=await library.ornament(name,true);
+    model.material.onBeforeCompile=ornamentMaterial.onBeforeCompile;
+    distantAssets.set(name,model);
+  })).then(results=>{
+    results.forEach(result=>{if(result.status==='rejected') assetError(result.reason);});
+    updateWishes(wishes);
+    stage.dataset.ornamentModels=String(distantAssets.size);
+  });
   resize();
   requestAnimationFrame(draw);
   return {updateWishes, reset, focus, begin, finish, launch, celebrate, setAnchor};
