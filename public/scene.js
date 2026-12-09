@@ -5,13 +5,13 @@ import {branches, randomSequence, pointAt, clearance, distanceSquared} from './t
 
 export function createTree(stage, hooks) {
   const T = window.THREE;
-  const renderer = new T.WebGLRenderer({antialias: true, powerPreference:'high-performance', preserveDrawingBuffer:false});
+  const renderer = new T.WebGLRenderer({alpha:true,antialias: true, powerPreference:'high-performance', preserveDrawingBuffer:false});
   stage.append(renderer.domElement);
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   const scene = new T.Scene();
-  scene.background = new T.Color('#adc9dc').convertSRGBToLinear();
+  scene.background = new T.Color('#325467').convertSRGBToLinear();
   scene.fog = new T.FogExp2(scene.background, .022);
   const camera = new T.PerspectiveCamera(41, 1, .045, 100);
   camera.position.set(1, 6.4, 21);
@@ -418,6 +418,10 @@ export function createTree(stage, hooks) {
   lineCord.visible = false;
   lineCord.frustumCulled = false;
   scene.add(lineCord);
+  const selectedPreview=new T.Mesh(close,ornamentMaterial);
+  selectedPreview.visible=false;
+  scene.add(selectedPreview);
+  let previewAsset=null;
   const guide = new T.Mesh(close,new T.MeshBasicMaterial({color:'#fff0a5',transparent:true,opacity:.76}));
   guide.visible = false;
   guide.scale.setScalar(.09);
@@ -529,6 +533,8 @@ export function createTree(stage, hooks) {
     placement = true;
     transition = null;
     guide.material.color.set(item.color);
+    previewAsset=assetFor(item);
+    loadClose(previewAsset);
     setAnchor(null);
     if (!near) return;
     focus(near);
@@ -773,6 +779,17 @@ export function createTree(stage, hooks) {
       if (t >= 1) flight = null;
     }
     enhance(hovered || selected,time);
+    const model=placement && guide.visible && (closeAssets.get(previewAsset) || distantAssets.get(previewAsset));
+    selectedPreview.visible=Boolean(model);
+    if(model) {
+      selectedPreview.geometry=model.geometry;
+      selectedPreview.material=model.material;
+      selectedPreview.position.copy(guide.position);
+      selectedPreview.position.y-=.08;
+      selectedPreview.scale.setScalar(.13);
+      selectedPreview.rotation.y=time*.65;
+
+    }
     renderer.render(scene,camera);
   }
   const observer = new ResizeObserver(resize);
@@ -821,7 +838,7 @@ export function createTree(stage, hooks) {
     const portrait=new T.PerspectiveCamera(38,w/h,.05,100);
     portrait.position.set(2.4,6.15,20.8);
     portrait.lookAt(0,5.35,0);
-    const hidden=[guide,decoration,emblemSprite,heroRing,cap,loop,lineCord,shootingStar];
+    const hidden=[guide,selectedPreview,decoration,emblemSprite,heroRing,cap,loop,lineCord,shootingStar];
     const visible=hidden.map(object=>object.visible);
     const fine=fineFoliage.visible;
     hidden.forEach(object=>{object.visible=false;});
@@ -868,5 +885,38 @@ export function createTree(stage, hooks) {
       renderer.render(scene,camera);
     }
   }
-  return {updateWishes, reset, focus, begin, finish, launch, celebrate, setAnchor, paintStory};
+  const thumbnails=new Map();
+  const productStudio=new T.Scene();
+  productStudio.add(ambient.clone(),directional.clone(),rim.clone());
+  const productCamera=new T.PerspectiveCamera(31,1,.1,25);
+  productCamera.position.set(.32,.21,4.7);
+  productCamera.lookAt(0,0,0);
+  const productMesh=new T.Mesh();
+  productMesh.rotation.y=.4;
+  productStudio.add(productMesh);
+  function modelThumbnail(item) {
+    const name=assetFor(item);
+    if (!thumbnails.has(name)) {
+      thumbnails.set(name,library.ornament(name,false).then(model=>{
+        productMesh.geometry=model.geometry;
+        productMesh.material=model.material;
+        const preview=document.createElement('canvas');
+        preview.width=preview.height=192;
+        try {
+          renderer.setPixelRatio(1);
+          renderer.setSize(192,192,false);
+          renderer.setClearAlpha(0);
+          renderer.render(productStudio,productCamera);
+          preview.getContext('2d').drawImage(renderer.domElement,0,0);
+          return preview.toDataURL('image/png');
+        } finally {
+          renderer.setClearAlpha(1);
+          renderer.setPixelRatio(pixelRatio);
+          renderer.setSize(width,height,false);
+        }
+      }));
+    }
+    return thumbnails.get(name);
+  }
+  return {updateWishes, reset, focus, begin, finish, launch, celebrate, setAnchor, paintStory, modelThumbnail};
 }

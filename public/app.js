@@ -83,7 +83,15 @@ function tick() {
   const time = Date.now() + serverOffset;
   const remaining = Math.max(0,Math.ceil((opensAt-time)/1000));
   const values = [Math.floor(remaining/86400),Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60];
-  ticks.forEach((node,i)=>{node.textContent = String(values[i]).padStart(2,'0');});
+  ticks.forEach((node,i)=>{
+    const value=String(values[i]).padStart(2,'0');
+    if (node.textContent===value) return;
+    node.textContent=value;
+    if (i !== 3) node.animate?.([{opacity:.58,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260});
+  });
+  const elapsed=time%1000;
+  clock.style.setProperty('--second-progress',String(1-elapsed/1000));
   if (!remaining && !celebrateAtOpen) {
     celebrateAtOpen = true;
     tree?.celebrate();
@@ -112,9 +120,20 @@ function button(text, handler, className) {
   element.onclick = handler;
   return element;
 }
+function attachModel(img,item) {
+  if (!tree) {img.src=emblem(item);return;}
+  img.dataset.modelItem=item.id;
+  tree.modelThumbnail(item).then(src=>{
+    if(img.dataset.modelItem===item.id) img.src=src || emblem(item);
+  }).catch(()=>{if(img.dataset.modelItem===item.id) img.src=emblem(item);});
+}
 const select = item => {
   choice = item;
-  $('choose-item').textContent = item.motif + ' ' + item.name;
+  $('chosen-name').textContent = item.name;
+  const image=$('chosen-model');
+  image.hidden=false;
+  image.removeAttribute('src');
+  attachModel(image,item);
   modal(catalogReturn);
 };
 function renderCatalog() {
@@ -127,7 +146,7 @@ function renderCatalog() {
     const pic = document.createElement('img');
     pic.alt = '';
     pic.loading = 'lazy';
-    pic.src = emblem(item);
+    attachModel(pic,item);
     const name = document.createElement('span');
     name.textContent = item.name;
     const price = document.createElement('small');
