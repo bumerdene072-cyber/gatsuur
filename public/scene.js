@@ -57,7 +57,7 @@ export function createTree(stage, hooks) {
   const library=createModelLibrary(T,reflections.texture);
   const distantAssets=new Map();
   const closeAssets=new Map();
-  let texturedFir=false;
+  let texturedFir=false, premiumFir=false;
   function assetError(error) {
     console.warn('A 3D asset could not be loaded; using fallback geometry.',error);
   }
@@ -742,9 +742,10 @@ export function createTree(stage, hooks) {
     controls.update();
     if (camera.position.y < .25) camera.position.y = .25;
     const closeToTree=camera.position.distanceTo(controls.target)<13;
-    fineFoliage.visible = !texturedFir && (closeToTree || slow < 32);
-    coneScales.visible = closeToTree;
-    needleCanopy.visible = !texturedFir && (closeToTree || slow < 52);
+    fineFoliage.visible = !premiumFir && !texturedFir && (closeToTree || slow < 32);
+    coneScales.visible = !premiumFir && closeToTree;
+    sprigs.visible = texturedFir;
+    needleCanopy.visible = !premiumFir && !texturedFir && (closeToTree || slow < 52);
     flakes.position.y = -(time*.53)%3;
     flakes.rotation.y = time*.032;
     fireflies.rotation.y = -time*.055;
@@ -787,7 +788,7 @@ export function createTree(stage, hooks) {
     sprigs.visible=true;
     texturedFir=true;
     coarseFoliage.visible=false;
-    stage.dataset.treeModel='textured';
+    if (!premiumFir) stage.dataset.treeModel='textured';
   },undefined,assetError);
   textures.load('/models/pine-bark.jpg',texture=>{
     texture.encoding=T.sRGBEncoding;
@@ -799,6 +800,12 @@ export function createTree(stage, hooks) {
       mesh.material.needsUpdate=true;
     }
   },undefined,assetError);
+  library.christmasTree().then(model=>{
+    scene.add(model);
+    premiumFir=true;
+    for (const object of [coarseFoliage,woody,trunk,coneMesh]) object.visible=false;
+    stage.dataset.treeModel='norway-spruce';
+  }).catch(assetError);
   Promise.allSettled(library.ornamentAssets.map(async name=>{
     const model=await library.ornament(name,true);
     model.material.onBeforeCompile=ornamentMaterial.onBeforeCompile;
@@ -818,7 +825,7 @@ export function createTree(stage, hooks) {
     const visible=hidden.map(object=>object.visible);
     const fine=fineFoliage.visible;
     hidden.forEach(object=>{object.visible=false;});
-    fineFoliage.visible=!texturedFir;
+    fineFoliage.visible=!premiumFir && !texturedFir;
     try {
       renderer.setPixelRatio(1);
       renderer.setSize(w,h,false);
