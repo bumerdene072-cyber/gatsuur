@@ -2,7 +2,7 @@
 <html lang="mn">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b2029"><meta name="description" content="2027 оны хүслээ гацуурын мөчирт өлгөж, найзуудаа уриарай.">
+<meta name="theme-color" content="#0b2029"><meta name="description" content="Хүн бүрийн хүсэл нэгэн гэрэл. 3D гацуурт хүслээ үнэгүй өлгөөд 2026.12.31-ний 00:00 цагт хамтдаа нээгээрэй.">
 <title>Шивнэсэн Хүсэл — 2027</title>
 <link rel="stylesheet" href="/style.css">
 <script defer src="/vendor/three.min.js"></script><script defer src="/vendor/OrbitControls.js"></script>
@@ -20,15 +20,16 @@
   <section class="intro" aria-labelledby="title">
     <p class="eyebrow"><i></i> ХҮСЛИЙН ГАЦУУР</p>
     <h1 id="title">Шивнэсэн<br><em>Хүсэл</em><span>✧</span></h1>
-    <p class="lead">Шинэ оны хүслээ шивнээд, гацуурынхаа дуртай мөчирт өлгөөрэй.</p>
+    <p class="lead">Хүн бүрийн хүсэл нэгэн гэрэл. 2027 онд биелээсэй гэж хүссэн зүйлээ шивнээд, энэ гацуурын нэгэн од болон асаагаарай.</p>
     <button id="compose" class="gold">✦ &nbsp; Хүслээ өлгөх</button>
-    <button id="open-catalog" class="catalog-link">Тоглоомын сан</button>
+    <div class="intro-links"><button id="open-catalog" class="catalog-link">Тоглоомын сан</button><button id="how-to" class="catalog-link">Хэрхэн оролцох?</button><button id="story-home" class="catalog-link">✦ Story зураг</button></div>
   </section>
   <section class="vault" aria-label="Хүсэл задрах цаг">
     <p class="eyebrow"><i></i> ХҮСЭЛ ЗАДРАХАД</p>
     <div id="countdown" class="countdown"></div>
-    <p class="caption">12-р сарын 31 · 00:00 · Улаанбаатар</p>
+    <p class="caption">2026.12.31 · 00:00 · Улаанбаатар</p><p id="countdown-status" class="countdown-status" aria-live="polite">Хүслүүд одоогоор нууц</p>
   </section>
+  <div id="opening-banner" class="opening-banner" hidden><span class="opening-orb">✦</span><p class="eyebrow" id="opening-kicker">ШИВНЭСЭН ХҮСЭЛ · 2027</p><h2 id="opening-title">Хүсэл бүхэн гэрэл боллоо</h2><p id="opening-copy">Энэ мөчөөс гацуурын хүслүүд нээгдлээ.</p><button id="opening-close" class="gold">Хүслүүдийг харах</button></div>
   <div id="placement" class="placement" hidden><p id="placement-hint">Мөчир дээр товшоод байрлалаа сонгоорой.</p><button class="gold" id="hang" disabled>Энд өлгөх ✨</button><button id="suggest" type="button">Сул мөчир олох</button><button id="cancel-placement" aria-label="Болих">✕</button></div>
   <footer>
     <div class="counter"><span>✧</span><strong id="wish-count">…</strong><span>хүсэл асаалаа</span></div>
@@ -39,9 +40,15 @@
     </div>
   </footer>
 </main>
+<dialog id="how-dialog"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
+  <p class="eyebrow">✧ ХҮН БҮРИЙН ХҮСЭЛ НЭГЭН ГЭРЭЛ</p><h2>Нэг мод. Мянган хүсэл.</h2>
+  <p>Энэ бол бидний хамтын шинэ жилийн гацуур. Хайртай хүмүүстээ хэлэх үг, ирэх оны мөрөөдлөө нэгэн чимэглэлд хадгалаарай.</p>
+  <ol class="how-steps"><li><strong>Дуртай тоглоомоо сонго</strong><span>Бүх тоглоом 100% үнэгүй.</span></li><li><strong>Хүслээ бич эсвэл шивнэ</strong><span>15 секунд хүртэл дуут мэндчилгээ үлдээж болно.</span></li><li><strong>Мөчирт өлгө</strong><span>Найзынхаа хажууд эсвэл дуртай сул мөчрөө сонго.</span></li><li><strong>Хамтдаа нээ</strong><span>2026.12.31-ний 00:00 цагт бичвэр болон аудио нийтэд нээгдэнэ. Тэр хүртэл хүсэл нууц байна.</span></li></ol>
+  <button id="how-start" class="gold">Өөрийн хүслээ өлгөх ✦</button>
+</dialog>
 <dialog id="catalog"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
   <p class="eyebrow">✧ &nbsp; ХҮСЛИЙН ЧИМЭГЛЭЛ</p><h2>Тоглоомын сан</h2>
-  <div class="wallet"><span id="balance"></span><button id="topup">QPay цэнэглэх</button><button id="mystery">Нууц хайрцаг · 1,000₮</button></div>
+  <p class="caption">Бүх тоглоом үнэгүй · Дуртай тоглоомоо сонгоод хүслээ өлгөөрэй.</p>
   <input id="catalog-query" type="search" placeholder="Тоглоом хайх" aria-label="Тоглоом хайх">
   <div id="categories" class="categories"></div><div id="items" class="items"></div><button id="more">Дахин харах</button>
 </dialog>
@@ -63,13 +70,11 @@
 </dialog>
 <dialog id="story-preview">
   <form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
-  <h2>Story зураг</h2>
+  <p class="eyebrow">INSTAGRAM · FACEBOOK</p><h2>Story зураг</h2><div id="story-themes" class="story-themes" aria-label="Зургийн загвар"></div>
   <img id="story-image" alt="Шивнэсэн Хүсэл, цастай 3D гацууртай Story зураг">
-  <div class="actions"><a id="story-download" class="download" download="shivnesen-khusel-2027-story.png">PNG татах</a><button id="story-share" hidden>Зураг хуваалцах</button></div>
-  <p class="caption">Instagram эсвэл Facebook-ийн Story хэсэгт зургаа сонгоод оруулаарай.</p>
+  <div class="actions"><a id="story-download" class="download" download="shivnesen-khusel-2027-story.png">PNG татах</a><button id="story-share" hidden>Зураг хуваалцах</button><button id="story-copy">Урилгын линк хуулах</button></div>
+  <p class="caption">1080 × 1920 · 9:16. PNG зургаа татаад Instagram эсвэл Facebook Story-д оруулж, линк стикерээр найзуудаа уриарай. Нууц хүслийн агуулга зурагт орохгүй.</p>
 </dialog>
-<dialog id="payment"><form method="dialog" class="close"><button aria-label="Хаах">✕</button></form>
-  <h2>QPay цэнэглэх</h2><p>Энэ нь туршилтын хэтэвч. Туршилтын эрхээр тоглоом сонгож болно.</p><button id="demo-credit" class="gold">5,000₮ туршилтаар нэмэх</button>
-</dialog>
+
 <div id="toast" role="status"></div>
 </body></html>

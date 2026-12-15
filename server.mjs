@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, createReadStream, statSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,13 +108,8 @@ function hang(input, owner) {
     const taken = seeded.some(wish => distanceSquared(wish.point, point) < clearance ** 2) ||
       queries.nearby.all(...bounds).some(wish => distanceSquared([wish.x,wish.y,wish.z], point) < clearance ** 2);
     if (taken) throw error(409, 'Энэ мөчирт тоглоом байна. Ойролцоо өөр цэг сонгоорой.');
-    const funds = wallet(owner);
-    const fromBox = funds.mystery === item;
-    const price = fromBox ? 0 : choice.price;
-    if (funds.balance < price) throw error(402, 'Туршилтын үлдэгдэл хүрэлцэхгүй байна.');
     const id = randomUUID();
     queries.insert.run(id, name, item, ...point, message, audio, audio ? mime : null, Date.now(), owner, request);
-    queries.saveWallet.run(owner, funds.balance - price, fromBox ? null : funds.mystery);
     return {wish: {id, name, item, point}, wallet: wallet(owner)};
   });
 }
@@ -139,23 +134,8 @@ const server = createServer(async (req, res) => {
       if (!sameOrigin(req) || !req.headers['content-type']?.startsWith('application/json')) throw error(403, 'Хүсэлт зөвшөөрөгдөөгүй.');
       const owner = session(req,res);
       if (path === '/api/wishes') return json(res, hang(await body(req), owner), 201);
-      if (path === '/api/wallet/demo') {
-        return json(res, transaction(() => {
-          const funds = wallet(owner);
-          queries.saveWallet.run(owner, Math.min(15000, funds.balance + 5000), funds.mystery);
-          return wallet(owner);
-        }));
-      }
-      if (path === '/api/wallet/mystery') {
-        return json(res, transaction(() => {
-          const funds = wallet(owner);
-          if (funds.mystery) throw error(409, 'Өмнөх нууц тоглоомоо эхлээд өлгөөрэй.');
-          if (funds.balance < 1000) throw error(402, 'Туршилтын үлдэгдэл хүрэлцэхгүй байна.');
-          const prizes = items.filter(item => item.signature && item.price > 0);
-          const item = prizes[randomInt(prizes.length)];
-          queries.saveWallet.run(owner, funds.balance - 1000, item.id);
-          return wallet(owner);
-        }));
+      if (path === '/api/wallet/demo' || path === '/api/wallet/mystery') {
+        throw error(410, 'Бүх тоглоом үнэгүй болсон.');
       }
     }
     const match = /^\/api\/wishes\/([a-z0-9-]{1,40})(\/audio)?$/.exec(path);

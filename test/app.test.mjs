@@ -76,13 +76,13 @@ test('server locks private wish text and audio, saves placements and reveals aft
   const point = branches.flatMap(branch=>[.93,.77,.63,.50].map(t=>pointAt(branch,t))).find(point=>
     seeds.every(wish=>distanceSquared(wish.point,point)>=clearance**2));
   assert.ok(point);
-  const create = {name:'Бороо',message:'Нууц хүсэл',item:classic.id,point,request:randomUUID(),audio:'T2dnUw==',mime:'audio/ogg'};
+  const create = {name:'Бороо',message:'Нууц хүсэл',item:'11-0',point,request:randomUUID(),audio:'T2dnUw==',mime:'audio/ogg'};
   assert.equal((await request('/api/wishes',{...create,point:[0,99,0]})).status,400);
   assert.equal((await request('/api/wishes',create,{Origin:'https://example.invalid'})).status,403);
   assert.equal((await request('/api/wishes',{...create,point:seeds[0].point})).status,409);
   const submitted = await request('/api/wishes',create);
   assert.equal(submitted.status,201);
-  const {wish} = await submitted.json();
+  const {wish, wallet: initialWallet} = await submitted.json();
   assert.deepEqual(wish.point,point);
   assert.equal((await (await request('/api/wishes',create)).json()).wish.id,wish.id);
   assert.equal((await request('/api/wishes',{...create,request:randomUUID()})).status,409);
@@ -91,10 +91,10 @@ test('server locks private wish text and audio, saves placements and reveals aft
   assert.equal(locked.locked,true);
   assert.equal(locked.message,undefined);
   assert.equal((await request(path+'/audio')).status,404);
-  assert.equal((await (await request('/api/wallet/demo',{})).json()).balance,8000);
-  const mystery = await (await request('/api/wallet/mystery',{})).json();
-  assert.ok(mystery.mystery);
-  assert.equal(mystery.balance,7000);
+  assert.equal((await request('/api/wallet/demo',{})).status,410);
+  assert.equal((await request('/api/wallet/mystery',{})).status,410);
+  assert.ok(items.every(item=>item.price===0));
+  assert.equal(initialWallet.balance,3000);
   await stop();
 
   await start(opensAt);
@@ -106,6 +106,6 @@ test('server locks private wish text and audio, saves placements and reveals aft
   assert.equal(await audio.text(),'OggS');
   const after = await (await request('/api/tree')).json();
   assert.equal(after.wishes.length,1081);
-  assert.equal(after.wallet.balance,7000);
+  assert.equal(after.wallet.balance,3000);
   await stop();
 });
