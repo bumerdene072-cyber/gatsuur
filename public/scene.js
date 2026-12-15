@@ -300,26 +300,47 @@ export function createTree(stage, hooks) {
     scene.add(packageBox);
   }
 
+  // A large, individually faceted champagne-gold topper, separate from the fir.
   const starVertices = [], starColors = [];
-  const starGold = ['#ffc568','#a06225','#f6a83d','#edcd93'].map(hex=>new T.Color(hex).convertSRGBToLinear());
-  for (const side of [1,-1]) for (let i=0;i<16;i++) {
-    const tip = j=>{
-      const angle=Math.PI/2+j*Math.PI/8;
-      const radius=j%2 ? .21 : j%4 ? .48 : .72;
-      return [Math.cos(angle)*radius,Math.sin(angle)*radius,0];
-    };
-    const face = side===1 ? [tip(i),tip(i+1)] : [tip(i+1),tip(i)];
-    starVertices.push(0,0,side*.22,...face.flat());
+  const starGold = ['#fff2c2','#e3aa45','#ffe5a0','#bd7a26'].map(hex=>new T.Color(hex).convertSRGBToLinear());
+  const starTip = j => {
+    const angle=Math.PI/2+j*Math.PI/5;
+    const radius=j%2 ? .50 : 1.24;
+    return [Math.cos(angle)*radius,Math.sin(angle)*radius,0];
+  };
+  for (const side of [1,-1]) for (let i=0;i<10;i++) {
+    const face = side===1 ? [starTip(i),starTip(i+1)] : [starTip(i+1),starTip(i)];
+    starVertices.push(0,0,side*.34,...face.flat());
     const gold=starGold[i%4];
     for(let n=0;n<3;n++) starColors.push(gold.r,gold.g,gold.b);
   }
   const starGeometry=geometry(starVertices,starColors);
   starGeometry.computeVertexNormals();
-  const star = new T.Mesh(starGeometry,new T.MeshStandardMaterial({
-    vertexColors:true,metalness:.37,roughness:.23,emissive:'#b65b19',emissiveIntensity:.43
-  }));
-  star.position.set(0,11.41,0);
+  const star = new T.Group();
+  const starMetal=new T.MeshStandardMaterial({
+    vertexColors:true,metalness:.76,roughness:.20,emissive:'#ee9a31',emissiveIntensity:.8,
+    envMap:reflections.texture,envMapIntensity:1.5
+  });
+  star.add(new T.Mesh(starGeometry,starMetal));
+  const starEdge=new T.MeshStandardMaterial({color:'#fff0b0',metalness:.52,roughness:.18,emissive:'#ffbe54',emissiveIntensity:1.9});
+  for(const side of [-1,1]) {
+    for(let i=0;i<10;i++) {
+      const a=new T.Vector3(...starTip(i)), b=new T.Vector3(...starTip((i+1)%10));
+      a.z=b.z=side*.022; const d=b.clone().sub(a);
+      const strip=new T.Mesh(new T.CylinderGeometry(.022,.022,d.length(),8),starEdge);
+      strip.position.copy(a).add(b).multiplyScalar(.5);
+      strip.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+      star.add(strip);
+      const node=new T.Mesh(new T.SphereGeometry(.038,8,6),starEdge);node.position.copy(a);star.add(node);
+    }
+    const jewel=new T.Mesh(new T.OctahedronGeometry(.20),starEdge);jewel.position.z=side*.34;star.add(jewel);
+  }
+  const socket=new T.Mesh(new T.CylinderGeometry(.11,.17,.34,16),starMetal.clone());
+  socket.material.vertexColors=false;socket.material.color.set('#d4a85c');socket.position.y=-.82;star.add(socket);
+  star.position.set(0,11.72,0);
   scene.add(star);
+  const topperLight=new T.PointLight('#ffcc74',1.1,5.2,2);
+  topperLight.position.set(0,11.46,.45);scene.add(topperLight);
 
   function glowTexture() {
     const c = document.createElement('canvas');
@@ -335,8 +356,8 @@ export function createTree(stage, hooks) {
     return new T.CanvasTexture(c);
   }
   const glow = glowTexture();
-  const starGlow = new T.Sprite(new T.SpriteMaterial({map:glow,color:'#ffb54e',opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));
-  starGlow.scale.set(3.3,3.3,1);
+  const starGlow = new T.Sprite(new T.SpriteMaterial({map:glow,color:'#ffb54e',opacity:.58,depthWrite:false,blending:T.AdditiveBlending}));
+  starGlow.scale.set(5.1,5.1,1);
   starGlow.position.copy(star.position);
   scene.add(starGlow);
   const lightPoints = [];
@@ -442,9 +463,9 @@ export function createTree(stage, hooks) {
     const mobile = stage.clientWidth < 680;
     const aspect = stage.clientWidth / Math.max(1,stage.clientHeight);
     return {
-      target:new T.Vector3(mobile ? 0 : -Math.min(2.7,aspect*1.4),mobile ? 4.50 : 5.8,0),
-      position:new T.Vector3(mobile ? 0 : -Math.min(1.0,aspect*.54),mobile ? 5.72 : 7.1,
-        mobile ? Math.max(23,14.25/aspect) : 21.4)
+      target:new T.Vector3(mobile ? 0 : -Math.min(2.7,aspect*1.4),mobile ? 5.5 : 6.3,0),
+      position:new T.Vector3(mobile ? 0 : -Math.min(1.0,aspect*.54),mobile ? 6.7 : 7.6,
+        mobile ? Math.max(25,15.4/aspect) : 23.2)
     };
   }
   function resize() {
@@ -477,7 +498,7 @@ export function createTree(stage, hooks) {
     records.forEach(wish => {
       const item=byId.get(wish.item);
       const asset=assetFor(item);
-      if (asset.startsWith('premium-') && !distantAssets.has(asset)) {
+      if ((asset.startsWith('premium-') || asset.startsWith('ready-')) && !distantAssets.has(asset)) {
         // Procedural meshes are synchronous internally; deduplicate pending LOD requests.
         distantAssets.set(asset,null);
         library.ornament(asset,true).then(model=>{
@@ -764,8 +785,11 @@ export function createTree(stage, hooks) {
     flakes.rotation.y = time*.032;
     fireflies.rotation.y = -time*.055;
     fireflies.position.y = Math.sin(time*.7)*.46;
-    star.rotation.y = .24*Math.sin(time*.30);
-    starGlow.material.opacity = .61+.16*Math.sin(time*1.3);
+    star.rotation.y = .20*Math.sin(time*.30);
+    starEdge.emissiveIntensity=1.8+.35*Math.sin(time*1.4);
+    starMetal.emissiveIntensity=.75+.16*Math.sin(time*1.1);
+    topperLight.intensity=1.0+.15*Math.sin(time*1.2);
+    starGlow.material.opacity = .48+.12*Math.sin(time*1.3);
     fireworks.visible = festival < 5 && !reduced;
     if (fireworks.visible) {
       const attr = fireworks.geometry.attributes.position;
@@ -829,7 +853,7 @@ export function createTree(stage, hooks) {
     scene.add(model);
     premiumFir=true;
     for (const object of [coarseFoliage,woody,trunk,coneMesh]) object.visible=false;
-    stage.dataset.treeModel='norway-spruce';
+    stage.dataset.treeModel=model.userData.assetName;
   }).catch(assetError);
   Promise.allSettled(library.ornamentAssets.map(async name=>{
     const model=await library.ornament(name,true);
@@ -844,8 +868,8 @@ export function createTree(stage, hooks) {
   requestAnimationFrame(draw);
   function paintStory(ctx,x,y,w,h,wish) {
     const portrait=new T.PerspectiveCamera(38,w/h,.05,100);
-    portrait.position.set(2.4,6.15,20.8);
-    portrait.lookAt(0,5.35,0);
+    portrait.position.set(2.4,6.9,24.5);
+    portrait.lookAt(0,6.2,0);
     const hidden=[guide,selectedPreview,decoration,emblemSprite,heroRing,cap,loop,lineCord,shootingStar];
     const visible=hidden.map(object=>object.visible);
     const fine=fineFoliage.visible;
@@ -856,8 +880,8 @@ export function createTree(stage, hooks) {
       renderer.setSize(w,h,false);
       renderer.render(scene,portrait);
       ctx.drawImage(renderer.domElement,x,y,w,h);
-      const asset=assetFor(byId.get(wish.item));
-      const model=closeAssets.get(asset) || distantAssets.get(asset);
+      const asset=wish ? assetFor(byId.get(wish.item)) : null;
+      const model=asset && (closeAssets.get(asset) || distantAssets.get(asset));
       if (model) {
         const size=226;
         const badgeX=x+w-size-20;

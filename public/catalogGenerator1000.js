@@ -1,5 +1,6 @@
+import {readyItems} from './ready-catalog.js';
 import {collections,premiumItems} from './premium-catalog.js';
-export const categories = ['⚡ Аниме', '🎬 Кино ба хүүхэлдэй', '🎵 Хамтлаг ба хөгжим', '🔥 Трэнд ба сорилт', '🎄 Шинэ жил ба Монгол',...collections.map(c=>c[0])];
+export const categories = ['⚡ Аниме', '🎬 Кино ба хүүхэлдэй', '🎵 Хамтлаг ба хөгжим', '🔥 Трэнд ба сорилт', '🎄 Шинэ жил ба Монгол',...collections.map(c=>c[0]),'🎄 Бэлэн 3D загвар'];
 const signatures = [
   'Луугийн дөрвөн од|Покебөмбөг|Тоторогийн ой|Коноха навч|Акацүкийн үүл|Сейлор Мүүний сар|Лүффигийн сүрлэн малгай|Ничириний ир|Гожогийн хязгааргүй|Эрх чөлөөний далавч|Сарны сахиус|Галт үнэг|Тэнгэрийн луу|Оддын сэлэм|Илбийн толь|Шөнийн самурай|Сүнслэг цэцэг|Цасан шидтэн|Аянгын сахиус|Үүрийн хамгаалагч',
   'Миккийн сонгодог|Фрозений мөсөн сүлд|Стичийн Охана|Арслан хааны нар|Рапунзелийн дэнлүү|Бэймаксын зүрх|Шидэт ордон|Төмөр хүний гэрэл|Алтан снич|Гэрлэн сэлэм|Аалзны сүлд|Сарьсан багваахайн дохио|Сарны тэрэг|Үлгэрийн түлхүүр|Тэнгэрийн хаалга|Киноны алтан тасалбар|Нууцлаг титэм|Мөнгөн дэлгэц|Сансрын дуулга|Нисдэг цайз',
@@ -27,11 +28,11 @@ for (const [category, names] of signatures.entries()) {
     catalog.push(Object.freeze({
       id: category + '-' + index, name, category, color, vip,
       signature: index < unique.length, motif: glyphs[(index + category * 3) % glyphs.length],
-      price: vip ? 2500 : (index + category) % 7 === 0 || category === 4 && index < 3 ? 0 : 300 + index % 7 * 100
+      price: 0
     }));
   }
 }
-export const items = Object.freeze([...catalog,...premiumItems]);
+export const items = Object.freeze([...catalog,...premiumItems,...readyItems]);
 export const byId = new Map(items.map(item => [item.id, item]));
 export const classic = byId.get('4-0');
 const cache = new Map();

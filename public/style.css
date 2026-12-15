@@ -114,3 +114,17 @@ dialog .gold,#story-preview .download{background:#efd09b}
 #catalog .wallet span{flex:1 0 100%}
 #catalog input[type=search]{border-color:#b3c7c05b}
 #catalog .item{cursor:pointer}
+
+.intro-links{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px}
+.intro-links .catalog-link{font-size:13px}
+.countdown-status{margin:7px 0 0;color:#efd09b;font-size:10px}
+.how-steps{list-style:none;counter-reset:step;padding:0;display:grid;gap:10px;margin:18px 0}
+.how-steps li{position:relative;counter-increment:step;padding:13px 10px 13px 50px;border:1px solid var(--line);border-radius:12px;background:#ffffff06}
+.how-steps li::before{content:counter(step,decimal-leading-zero);position:absolute;left:12px;top:13px;color:var(--gold);font-weight:700}
+.how-steps strong,.how-steps span{display:block}.how-steps span{font-size:12px;color:var(--muted);margin-top:4px}
+.story-themes{display:flex;justify-content:center;gap:5px;margin:8px 0 12px}.story-themes button{font-size:11px;padding:7px 9px}.story-themes button[aria-pressed=true]{color:#152d32;background:var(--gold)}
+.opening-banner{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,91vw);padding:26px;text-align:center;background:radial-gradient(ellipse at top,#3c4239,#10242bee 65%);border:1px solid #e4bf7e99;border-radius:22px;box-shadow:0 0 80px #f0bb4545,0 20px 80px #071722b0;backdrop-filter:blur(15px);animation:opening-in .85s ease both}
+.opening-banner h2{font-size:clamp(36px,8vw,56px);color:#f9e4b7;line-height:1.04}.opening-banner p{color:#e5e6d7}.opening-banner .eyebrow{font-size:10px}.opening-orb{display:block;font-size:62px;color:#ffe4ad;line-height:1.1;text-shadow:0 0 24px #ffc254,0 0 50px #e7a743}
+@keyframes opening-in{from{opacity:0;transform:translate(-50%,-44%) scale(.92)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media(max-width:680px){.intro-links{justify-content:center;gap:7px}.intro-links .catalog-link{font-size:11px;margin:0;padding:6px;min-height:34px}.countdown-status{font-size:9px;margin:4px 0 0}.intro .gold{margin-top:8px}}
+@media(prefers-reduced-motion:reduce){.opening-banner{animation:none}}

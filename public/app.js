@@ -1,17 +1,17 @@
+import {countdownParts,storyThemes,storyCopy} from './share-story.js';
 import {categories, items, byId, classic, emblem} from './catalogGenerator1000.js';
 import {branches, pointAt, distanceSquared, clearance, opensAt} from './tree-model.js';
 import {createTree} from './scene.js';
 
 const $ = id => document.getElementById(id);
-const money = value => new Intl.NumberFormat('mn-MN').format(value) + '₮';
 const modal = id => {
   document.querySelectorAll('dialog[open]').forEach(dialog => {if (dialog.id !== id) dialog.close();});
   if (!$(id).open) $(id).showModal();
 };
-let wishes = [], wallet = {balance:0,mystery:null}, choice = classic;
+let wishes = [], choice = classic;
 let current, near, draft, anchor, recording = null, localVoice = null;
-let category = -2, visible = 30, catalogReturn = 'writer';
-let serverOffset = 0, testUntil = 0, celebrateAtOpen = false, noticeTimer, detailRequest = 0;
+let category = -3, visible = 30, catalogReturn = 'writer';
+let serverOffset = 0, serverSynced=false, officialOpen=false, checkingOpen=false, testUntil = 0, celebrateAtOpen = false, noticeTimer, detailRequest = 0;
 let tree;
 function notice(message) {
   $('toast').textContent = message;
@@ -43,20 +43,16 @@ function renderCount() {
   $('wish-count').textContent = wishes.length.toLocaleString('mn-MN');
   tree?.updateWishes(wishes);
 }
-function updateWallet(funds) {
-  wallet = funds;
-  $('balance').textContent = 'Туршилтын үлдэгдэл · ' + money(wallet.balance);
-  $('mystery').textContent = wallet.mystery ? 'Нууц тоглоомоо сонгох' : 'Нууц хайрцаг · 1,000₮';
-}
 let treeLoaded = false;
 async function refreshTree() {
   const response = await api('/api/tree');
   serverOffset = response.now - Date.now();
+  serverSynced=true;
+  officialOpen=response.now>=opensAt;
   if (!treeLoaded || response.wishes.length > wishes.length) {
     wishes = response.wishes;
     renderCount();
   }
-  updateWallet(response.wallet);
   treeLoaded = true;
 }
 async function initialize() {
@@ -81,8 +77,9 @@ const ticks = label.map(unit => {
 });
 function tick() {
   const time = Date.now() + serverOffset;
-  const remaining = Math.max(0,Math.ceil((opensAt-time)/1000));
-  const values = [Math.floor(remaining/86400),Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60];
+  if (!serverSynced) $('countdown-status').textContent='Серверийн цагтай холбогдож байна…';
+  else if (!officialOpen && !checkingOpen) $('countdown-status').textContent='Хүслүүд одоогоор нууц';
+  const {seconds:remaining,values}=countdownParts(opensAt,time);
   ticks.forEach((node,i)=>{
     const value=String(values[i]).padStart(2,'0');
     if (node.textContent===value) return;
@@ -92,26 +89,43 @@ function tick() {
   });
   const elapsed=time%1000;
   clock.style.setProperty('--second-progress',String(1-elapsed/1000));
-  if (!remaining && !celebrateAtOpen) {
+  if (!remaining && !officialOpen && !checkingOpen) {
+    checkingOpen=true;
+    $('countdown-status').textContent='Нээлтийн цагийг баталгаажуулж байна…';
+    refreshTree().catch(()=>{}).finally(()=>{checkingOpen=false;});
+  }
+  if (officialOpen && !celebrateAtOpen) {
     celebrateAtOpen = true;
-    tree?.celebrate();
     document.querySelector('.vault .eyebrow').textContent = '✧ ХҮСЭЛ НЭЭГДЛЭЭ';
+    $('countdown-status').textContent='Бүх хүслийг уншиж, сонсох боломжтой';
+    showOpening(false);
     if ($('detail').open && current) showWish(current);
   }
   if (testUntil && time >= testUntil) {
     testUntil = 0;
     $('rehearse').setAttribute('aria-pressed','false');
+    if (!officialOpen) $('opening-banner').hidden=true;
     if ($('detail').open && current) showWish(current);
   }
 }
 tick();
 setInterval(tick,500);
+function showOpening(demo) {
+  $('opening-kicker').textContent=demo?'ТУРШИЛТЫН ҮЗҮҮЛБЭР · НУУЦ ХҮСЭЛ НЭЭГДЭХГҮЙ':'ШИВНЭСЭН ХҮСЭЛ · 2027';
+  $('opening-title').textContent=demo?'Хүсэл задрах гайхамшиг':'Хүсэл бүхэн гэрэл боллоо';
+  $('opening-copy').textContent=demo?'Нээлтийн үеийн гэрэл, салютыг туршиж байна. Зөвхөн жишээ хүслийг уншиж болно.':'Энэ мөчөөс гацуурын хүслүүд нээгдлээ. Гэрэл бүрийн цаана нэгэн мөрөөдөл бий.';
+  $('opening-close').textContent=demo?'Үзүүлбэрийг үргэлжлүүлэх':'Хүслүүдийг харах';
+  $('opening-banner').hidden=false;
+  tree?.celebrate();
+}
+$('opening-close').onclick=()=>{$('opening-banner').hidden=true;};
 $('rehearse').onclick = () => {
   testUntil = Date.now() + serverOffset + 35_000;
   $('rehearse').setAttribute('aria-pressed','true');
-  tree?.celebrate();
-  notice('Туршилтын үзүүлбэр эхэллээ. Жишээ хүслийг сонгон уншаарай.');
+  showOpening(true);
 };
+$('how-to').onclick=()=>modal('how-dialog');
+$('how-start').onclick=()=>{near=null;modal('writer');};
 function button(text, handler, className) {
   const element = document.createElement('button');
   element.type = 'button';
@@ -138,7 +152,7 @@ const select = item => {
 };
 function renderCatalog() {
   const query = $('catalog-query').value.trim().toLocaleLowerCase('mn');
-  const records = items.filter(item => (category === -2 ? Boolean(item.asset) : category === -1 || item.category === category) && item.name.toLocaleLowerCase('mn').includes(query));
+  const records = items.filter(item => (category === -3 ? item.asset?.startsWith('ready-') : category === -2 ? Boolean(item.asset) : category === -1 || item.category === category) && item.name.toLocaleLowerCase('mn').includes(query));
   const list = $('items');
   list.replaceChildren();
   for (const item of records.slice(0,visible)) {
@@ -150,35 +164,22 @@ function renderCatalog() {
     const name = document.createElement('span');
     name.textContent = item.name;
     const price = document.createElement('small');
-    price.textContent = wallet.mystery === item.id ? 'Нууц хайрцгийн эрх' : money(item.price);
+    price.textContent = 'Үнэгүй';
     element.append(pic,name,price);
     list.append(element);
   }
   if (!records.length) list.textContent = 'Тоглоом олдсонгүй.';
   $('more').hidden = visible >= records.length;
-  $('categories').querySelectorAll('button').forEach((node,i)=>node.setAttribute('aria-pressed',String(i - 2 === category)));
+  $('categories').querySelectorAll('button').forEach((node,i)=>node.setAttribute('aria-pressed',String(i - 3 === category)));
 }
-['✨ Шинэ · 108','Бүгд · ' + items.length.toLocaleString('mn-MN'),...categories].forEach((name,index)=>{
-  $('categories').append(button(name,()=>{ category=index-2; visible=30; renderCatalog(); }));
+['🎄 Бэлэн үнэгүй · 29','✨ Шинэ · 137','Бүгд · ' + items.length.toLocaleString('mn-MN'),...categories].forEach((name,index)=>{
+  $('categories').append(button(name,()=>{ category=index-3; visible=30; renderCatalog(); }));
 });
 $('catalog-query').oninput = ()=>{visible=30; renderCatalog();};
 $('more').onclick = ()=>{visible+=30; renderCatalog();};
 function openCatalog(returnTo) {catalogReturn=returnTo; renderCatalog(); modal('catalog');}
 $('open-catalog').onclick = ()=>{near=null; openCatalog('writer');};
 $('choose-item').onclick = ()=>openCatalog('writer');
-$('topup').onclick = ()=>modal('payment');
-$('demo-credit').onclick = async () => {
-  try {updateWallet(await api('/api/wallet/demo',{})); renderCatalog(); modal('catalog');}
-  catch (error) {notice(error.message);}
-};
-$('mystery').onclick = async () => {
-  try {
-    if (!wallet.mystery) updateWallet(await api('/api/wallet/mystery',{}));
-    const prize = byId.get(wallet.mystery);
-    notice('Нууц хайрцгаас ' + prize.name + ' гарлаа!');
-    select(prize);
-  } catch (error) {notice(error.message);}
-};
 $('compose').onclick = ()=>{near=null; modal('writer');};
 
 const wave = $('wave').getContext('2d');
@@ -288,7 +289,6 @@ $('wish-form').onsubmit = async event => {
   const name = $('name').value.trim();
   const message = $('wish').value.trim();
   if (!name || (!message && !localVoice)) {notice('Нэр болон хүслээ оруулаарай.'); return;}
-  if (choice.id !== wallet.mystery && wallet.balance < choice.price) {notice('Туршилтын үлдэгдэл хүрэлцэхгүй байна.'); openCatalog('writer'); return;}
   try {
     const audio = await encode(localVoice);
     const request = window.crypto.randomUUID?.() || [...window.crypto.getRandomValues(new Uint8Array(18))].map(n=>n.toString(16).padStart(2,'0')).join('');
@@ -316,7 +316,6 @@ $('hang').onclick = async () => {
   try {
     const result = await api('/api/wishes',{...draft,point:anchor});
     if (!wishes.some(wish=>wish.id===result.wish.id)) wishes.push(result.wish);
-    updateWallet(result.wallet);
     renderCount();
     endPlacement();
     tree?.launch(result.wish.point);
@@ -396,9 +395,9 @@ function renderSearch() {
 $('find').onclick = ()=>{renderSearch(); modal('search');};
 $('name-query').oninput = renderSearch;
 $('near').onclick = ()=>{near=current; modal('writer');};
-function shareLink() {
+function shareLink(wish=current) {
   const url = new URL('/',location.origin);
-  url.searchParams.set('wish',current.id);
+  if (wish) url.searchParams.set('wish',wish.id);
   return url.href;
 }
 $('share').onclick = async () => {
@@ -418,9 +417,10 @@ $('native-share').onclick = async () => {
     if (error.name !== 'AbortError') notice('Урилгаа хуулж хуваалцаарай.');
   }
 };
-let storyURL, storyFile;
+let storyURL, storyFile, storyWish=null, storyTheme='midnight', storyRequest=0;
 const storyDialog=$('story-preview');
 storyDialog.addEventListener('close',()=>{
+  storyRequest++;
   if (storyURL) URL.revokeObjectURL(storyURL);
   storyURL=storyFile=null;
   $('story-image').removeAttribute('src');
@@ -431,16 +431,31 @@ $('story-share').onclick = async () => {
   try { await navigator.share({files:[storyFile],title:'Шивнэсэн Хүсэл — 2027'}); }
   catch(error) { if (error.name !== 'AbortError') notice('PNG зургаа татаад Story-д оруулаарай.'); }
 };
-$('story').onclick = () => {
-  const wish=current;
+$('story-copy').onclick=async()=>{
+  const link=shareLink(storyWish);
+  try {await navigator.clipboard.writeText(link);notice('Урилгын линк хууллаа.');}
+  catch {window.prompt('Урилгын линк',link);}
+};
+for(const [key,theme] of Object.entries(storyThemes)) {
+ const node=button(theme.label,()=>{storyTheme=key;renderStory();});
+ node.dataset.theme=key;$('story-themes').append(node);
+}
+$('story-home').onclick=()=>{storyWish=null;renderStory();};
+$('story').onclick=()=>{storyWish=current;renderStory();};
+function renderStory() {
+  const request=++storyRequest;
+  const wish=storyWish;
+  const theme=storyThemes[storyTheme],copy=storyCopy(wish,officialOpen);
+  const {values}=countdownParts(opensAt,Date.now()+serverOffset);
+  for(const node of $('story-themes').children)node.setAttribute('aria-pressed',String(node.dataset.theme===storyTheme));
   const canvas=document.createElement('canvas');
   canvas.width=1080;
   canvas.height=1920;
   const ctx=canvas.getContext('2d');
   const base=ctx.createLinearGradient(0,0,1080,1920);
-  base.addColorStop(0,'#081f25');
-  base.addColorStop(.53,'#153b3d');
-  base.addColorStop(1,'#071d22');
+  base.addColorStop(0,theme.background[0]);
+  base.addColorStop(.53,theme.background[1]);
+  base.addColorStop(1,theme.background[2]);
   ctx.fillStyle=base;
   ctx.fillRect(0,0,1080,1920);
 
@@ -449,12 +464,13 @@ $('story').onclick = () => {
     ctx.beginPath();
     ctx.rect(74,378,932,1044);
     ctx.clip();
-    tree.paintStory(ctx,74,378,932,1044,wish);
+    try {tree.paintStory(ctx,74,378,932,1044,wish);}
+    catch {ctx.fillStyle=theme.gold;ctx.font='180px Georgia';ctx.textAlign='center';ctx.fillText('✦',540,950);}
     const shade=ctx.createLinearGradient(0,378,0,1422);
-    shade.addColorStop(0,'#0c292e70');
+    shade.addColorStop(0,theme.shade+'70');
     shade.addColorStop(.23,'#08212300');
     shade.addColorStop(.77,'#08212300');
-    shade.addColorStop(1,'#0b252bc9');
+    shade.addColorStop(1,theme.shade+'c9');
     ctx.fillStyle=shade;
     ctx.fillRect(74,378,932,1044);
     ctx.restore();
@@ -465,7 +481,7 @@ $('story').onclick = () => {
     ctx.fillText('✦',540,950);
   }
 
-  ctx.strokeStyle='#dcbf88';
+  ctx.strokeStyle=theme.gold;
   ctx.lineWidth=2;
   ctx.strokeRect(48,86,984,1748);
   ctx.strokeRect(74,378,932,1044);
@@ -473,26 +489,28 @@ $('story').onclick = () => {
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(Math.PI/4);
-    ctx.fillStyle='#edce92';
+    ctx.fillStyle=theme.gold;
     ctx.fillRect(-6,-6,12,12);
     ctx.restore();
   }
 
   ctx.textAlign='center';
-  const line=(text,y,size,color='#f9f1de',family='Georgia, serif')=>{
+  const line=(text,y,size,color=theme.text,family='Georgia, serif')=>{
     ctx.fillStyle=color;
     ctx.font=size+'px '+family;
     ctx.fillText(text,540,y,870);
   };
-  line('Ш И В Н Э С Э Н   Х Ү С Э Л',227,30,'#e8c585','system-ui');
-  line('2027',350,133,'#fae1ab');
-  line('Миний хүсэл гацуурт аслаа',1510,61);
-  line(wish.name,1590,38,'#e8c585','system-ui');
-  line('12.31   ·   00:00   ·   УЛААНБААТАР',1683,24,'#c8dbda','system-ui');
-  if (location.hostname && !['localhost','127.0.0.1'].includes(location.hostname)) {
-    line(location.hostname,1748,24,'#c8dbda','system-ui');
-  }
+  line('Ш И В Н Э С Э Н   Х Ү С Э Л',227,30,theme.gold,'system-ui');
+  line('2027',350,133,theme.gold);
+  line(copy.headline,1493,55);
+  line(copy.caption,1555,35,theme.gold,'system-ui');
+  line(copy.status,1615,24,theme.gold,'system-ui');
+  line(officialOpen?'Хүслээ уншиж, сонсоорой':values.map((v,i)=>String(v).padStart(2,'0')+' '+label[i]).join('  ·  '),1662,29,theme.text,'system-ui');
+  line('2026.12.31   ·   00:00   ·   УЛААНБААТАР',1710,23,theme.text,'system-ui');
+  line(copy.callout,1760,25,theme.text,'system-ui');
+  if (location.hostname && !['localhost','127.0.0.1'].includes(location.hostname)) line(location.hostname,1805,22,theme.gold,'system-ui');
   canvas.toBlob(blob=>{
+    if(request!==storyRequest)return;
     if (!blob) {notice('Story зураг үүсгэж чадсангүй.'); return;}
     if (storyURL) URL.revokeObjectURL(storyURL);
     storyFile=new File([blob],'shivnesen-khusel-2027-story.png',{type:'image/png'});
@@ -502,4 +520,4 @@ $('story').onclick = () => {
     $('story-share').hidden=!navigator.canShare?.({files:[storyFile]});
     modal('story-preview');
   },'image/png');
-};
+}

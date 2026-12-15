@@ -10,5 +10,5 @@ const variants=['Сонгодог','Хааны','Тансаг'];
 const palette=['#d7ad66','#b8d6e7','#bb536b'];
 export const premiumItems=Object.freeze(collections.flatMap(([,names],group)=>names.split('|').flatMap((name,n)=>variants.map((edition,v)=>Object.freeze({
  id: (group+5)+'-'+(n*3+v), name:name+' · '+edition, category:group+5, color:palette[v], vip:false,
- signature:true,motif:'✦',price: v===0?0: v===1?700:1200, asset:'premium-'+(group*6+n)+'-'+v
+ signature:true,motif:'✦',price: 0, asset:'premium-'+(group*6+n)+'-'+v
 })))));
