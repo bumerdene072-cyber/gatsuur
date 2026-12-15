@@ -10,7 +10,7 @@ const modal = id => {
 };
 let wishes = [], wallet = {balance:0,mystery:null}, choice = classic;
 let current, near, draft, anchor, recording = null, localVoice = null;
-let category = -1, visible = 30, catalogReturn = 'writer';
+let category = -2, visible = 30, catalogReturn = 'writer';
 let serverOffset = 0, testUntil = 0, celebrateAtOpen = false, noticeTimer, detailRequest = 0;
 let tree;
 function notice(message) {
@@ -138,7 +138,7 @@ const select = item => {
 };
 function renderCatalog() {
   const query = $('catalog-query').value.trim().toLocaleLowerCase('mn');
-  const records = items.filter(item => (category < 0 || item.category === category) && item.name.toLocaleLowerCase('mn').includes(query));
+  const records = items.filter(item => (category === -2 ? Boolean(item.asset) : category === -1 || item.category === category) && item.name.toLocaleLowerCase('mn').includes(query));
   const list = $('items');
   list.replaceChildren();
   for (const item of records.slice(0,visible)) {
@@ -156,10 +156,10 @@ function renderCatalog() {
   }
   if (!records.length) list.textContent = 'Тоглоом олдсонгүй.';
   $('more').hidden = visible >= records.length;
-  $('categories').querySelectorAll('button').forEach((node,i)=>node.setAttribute('aria-pressed',String(i - 1 === category)));
+  $('categories').querySelectorAll('button').forEach((node,i)=>node.setAttribute('aria-pressed',String(i - 2 === category)));
 }
-['Бүгд · ' + items.length.toLocaleString('mn-MN'),...categories].forEach((name,index)=>{
-  $('categories').append(button(name,()=>{ category=index-1; visible=30; renderCatalog(); }));
+['✨ Шинэ · 108','Бүгд · ' + items.length.toLocaleString('mn-MN'),...categories].forEach((name,index)=>{
+  $('categories').append(button(name,()=>{ category=index-2; visible=30; renderCatalog(); }));
 });
 $('catalog-query').oninput = ()=>{visible=30; renderCatalog();};
 $('more').onclick = ()=>{visible+=30; renderCatalog();};

@@ -32,6 +32,7 @@ export const hangsNearBranch = point => branches.some(branch => {
   return t >= .24 && distanceSquared(point, pointAt(branch, t)) < .16 ** 2;
 });
 export function seedOrnaments(catalog) {
+  catalog = catalog.filter(item=>!item.asset);
   const records = [];
   for (const [pass, fraction] of [.94, .72, .50, .83, .61].entries()) {
     for (const [index, branch] of branches.entries()) {

@@ -9,7 +9,7 @@ const families = [
 ];
 export function modelFamily(item) {
   const index = Number(item.id.split('-')[1]);
-  const silhouettes = families[item.category];
+  const silhouettes = families[item.category] || families[4];
   return silhouettes[index % silhouettes.length];
 }
 export function makeModels(T) {

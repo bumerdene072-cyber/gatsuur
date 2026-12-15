@@ -477,7 +477,15 @@ export function createTree(stage, hooks) {
     records.forEach(wish => {
       const item=byId.get(wish.item);
       const asset=assetFor(item);
-      const family=distantAssets.has(asset) ? asset : modelFamily(item);
+      if (asset.startsWith('premium-') && !distantAssets.has(asset)) {
+        // Procedural meshes are synchronous internally; deduplicate pending LOD requests.
+        distantAssets.set(asset,null);
+        library.ornament(asset,true).then(model=>{
+          model.material.onBeforeCompile=ornamentMaterial.onBeforeCompile;
+          distantAssets.set(asset,model); updateWishes(wishes);
+        }).catch(error=>{distantAssets.delete(asset);assetError(error);});
+      }
+      const family=distantAssets.get(asset) ? asset : modelFamily(item);
       if (!families.has(family)) families.set(family,[]);
       families.get(family).push(wish);
     });

@@ -1,8 +1,10 @@
+import {premiumModel} from './premium-models.js';
 // Licensed source models and their mobile LODs are bundled under /models.
 const ornamentAssets = ['glass-ruby','glass-gold','glass-silver','glass-blue','glass-green',
   'glass-banded','glass-drop','gold-bell','silver-star','lantern','candy','champagne','nutcracker','filigree-star'];
 
 export function assetFor(item) {
+  if (item.asset) return item.asset;
   const index = Number(item.id.split('-')[1]);
   if (item.category === 4 && index < 5) return ['champagne','glass-ruby','silver-star','filigree-star','glass-drop'][index];
   return ornamentAssets[(index + item.category * 2) % ornamentAssets.length];
@@ -17,6 +19,7 @@ export function createModelLibrary(T, environment) {
   };
 
   async function ornament(name, far) {
+    if(name.startsWith('premium-')) return premiumModel(T,name,far,environment);
     const root = await load(name + (far ? '-far' : ''));
     root.updateMatrixWorld(true);
     let mesh;
